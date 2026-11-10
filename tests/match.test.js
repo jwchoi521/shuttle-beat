@@ -1,0 +1,41 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createMatch, teamOf } from '../src/core/match.js';
+import { MOTION_BEATS } from '../src/core/motions.js';
+import { CONFIG } from '../src/config.js';
+import { play } from './helpers.js';
+
+test('계속 실패하면 0:3, 박자가 정확히 맞는다', () => { const m = createMatch({ seed: 1 }); m.start(0); play(m, () => 'miss');
+  assert.deepEqual(m.score, { us: 0, them: 3 }); assert.equal(m.winner, 'them'); assert.equal(m.endBeat, 36);
+  assert.deepEqual(m.points.map(p => p.beat), [12, 24, 36]);
+  assert.deepEqual(m.shots.filter(s => s.motion === 'serve').map(s => [s.hitter, s.hitBeat]), [['opp1', 8], ['opp1', 20], ['opp1', 32]]);
+  assert.deepEqual(m.tempoEvents, [{ beat: 0, bpm: 90 }, { beat: 16, bpm: 94 }, { beat: 28, bpm: 98 }]); });
+test('계속 성공하면 3:0, 득점은 모두 찬스 결정타', () => { const m = createMatch({ seed: 2 }); m.start(0); play(m, () => 'good');
+  assert.deepEqual(m.score, { us: 3, them: 0 }); assert.ok(m.points.every(p => p.reason === 'winner'));
+  for (const w of m.shots.filter(s => s.winner)) {
+    const before = m.shots.filter(s => s.rally === w.rally && s.hitter === 'me' && s.motion !== 'serve' && s.hitBeat < w.hitBeat);
+    assert.ok(before.length >= 6); assert.ok(['smash', 'push'].includes(w.motion)); assert.equal(w.result, 'whiff'); } });
+test('찬스 전 스매시·푸쉬는 상대가 받는다', () => { let checked = 0;
+  for (let seed = 1; seed <= 8; seed++) { const m = createMatch({ seed }); m.start(0); play(m, () => 'good');
+    for (const s of m.shots.filter(s => s.hitter === 'me' && (s.motion === 'smash' || s.motion === 'push'))) {
+      const n = m.shots.filter(x => x.rally === s.rally && x.hitter === 'me' && x.motion !== 'serve' && x.hitBeat < s.hitBeat).length;
+      if (n < 6) { checked++; assert.equal(s.winner, false); assert.equal(s.result, 'auto'); } } }
+  assert.ok(checked > 0); });
+test('찬스 뒤 상대 하이 클리어는 나에게 중간 또는 짧게', () => {
+  for (let seed = 1; seed <= 5; seed++) { const m = createMatch({ seed }); m.start(0); play(m, () => 'good');
+    for (const c of m.chanceEvents) { const next = m.shots.find(s => s.hitBeat >= c.beat && s.team === 'them' && s.motion === 'highClear');
+      assert.ok(['mid', 'short'].includes(next.flight)); assert.equal(next.receiver, 'me'); } } });
+test('랠리 처음 두 타구는 길게', () => { const m = createMatch({ seed: 4 }); m.start(0); play(m, s => (s.id % 9 === 0 ? 'miss' : 'good'));
+  for (let r = 1; r <= m.shots.at(-1).rally; r++) assert.ok(m.shots.filter(s => s.rally === r && s.motion !== 'serve').slice(0, 2).every(s => s.flight === 'long')); });
+test('비행 박 수와 팀 교대', () => { const m = createMatch({ seed: 5 }); m.start(0); play(m, s => (s.id % 4 === 0 ? 'miss' : 'perfect'));
+  for (const s of m.shots) { assert.equal(s.receiveBeat - s.hitBeat, MOTION_BEATS[s.receiveMotion]); assert.notEqual(teamOf(s.receiver), s.team); } });
+test('템포: 타격 1박 뒤 +1, 최대 150', () => { const m = createMatch({ seed: 3 }); m.start(0); play(m, () => 'good');
+  assert.deepEqual(m.tempoEvents.slice(0, 2), [{ beat: 0, bpm: 90 }, { beat: 13, bpm: 91 }]);
+  const cfg = { ...CONFIG, tempo: { ...CONFIG.tempo, perHitBpm: 10 } }; const f = createMatch({ seed: 3, config: cfg }); f.start(0); play(f, () => 'good');
+  assert.ok(f.tempoEvents.every(e => e.bpm <= 150)); assert.ok(f.tempoEvents.some(e => e.bpm === 150)); });
+test('같은 시드는 같은 경기', () => { const run = () => { const m = createMatch({ seed: 9 }); m.start(0); play(m, s => (s.id % 6 === 0 ? 'miss' : 'good')); return m.shots; };
+  assert.deepEqual(run(), run()); });
+test('대기 공이 없으면 resolvePlayer는 false', () => { const m = createMatch({ seed: 1 }); m.start(0); play(m, () => 'miss');
+  assert.equal(m.resolvePlayer('good'), false); assert.deepEqual(m.score, { us: 0, them: 3 }); });
+test('scoreAt은 박 기준', () => { const m = createMatch({ seed: 1 }); m.start(0); play(m, () => 'miss');
+  assert.deepEqual(m.scoreAt(11.9), { us: 0, them: 0 }); assert.deepEqual(m.scoreAt(12), { us: 0, them: 1 }); });
