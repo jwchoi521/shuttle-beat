@@ -76,6 +76,7 @@ function showGame(root) {
     muteBtn.textContent = state.audio.muted ? '🔇' : '🔊';
   });
   window.__session = session;
+  window.__audio = state.audio;
   return () => { session.stop(); closePause?.(); wrap.remove(); };
 }
 

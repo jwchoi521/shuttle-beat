@@ -159,6 +159,7 @@ export function startSession({ canvas, audio, settings, config = CONFIG, autopla
 
   return {
     match,
+    tempoMap,
     pause,
     resume,
     stop,
