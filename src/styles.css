@@ -1,0 +1,7 @@
+:root {
+  --bg: #fff3dc;
+  --ink: #2b2340;
+  --font: 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+}
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); }
+#app { position: fixed; inset: 0; }
