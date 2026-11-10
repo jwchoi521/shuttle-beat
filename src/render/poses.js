@@ -3,11 +3,12 @@ import { legAngles, solveSkeleton } from './skeleton.js';
 import { MOTION_BEATS } from '../core/motions.js';
 
 // 발 위치로 다리 각도를 구해 자세를 만든다.
-function P({ hipX = 0, hipY, torso = 85, rUpper, rFore, racket, oUpper, oFore, rFoot, oFoot }) {
+// racketBehind: 1이면 아래팔과 라켓을 몸 뒤에 그린다(하이 클리어 3박처럼 라켓이 등 뒤로 내려간 자세).
+function P({ hipX = 0, hipY, torso = 85, rUpper, rFore, racket, oUpper, oFore, rFoot, oFoot, racketBehind = 0 }) {
   const hip = { x: hipX, y: hipY };
   const r = legAngles(hip, { x: rFoot[0], y: rFoot[1] });
   const o = legAngles(hip, { x: oFoot[0], y: oFoot[1] });
-  return { hipX, hipY, torso, rUpper, rFore, racket, oUpper, oFore, rThigh: r.thigh, rShin: r.shin, oThigh: o.thigh, oShin: o.shin };
+  return { hipX, hipY, torso, rUpper, rFore, racket, oUpper, oFore, rThigh: r.thigh, rShin: r.shin, oThigh: o.thigh, oShin: o.shin, racketBehind };
 }
 
 export const READY = P({ hipY: 138, torso: 85, rUpper: -60, rFore: -10, racket: 60, oUpper: -70, oFore: -20, rFoot: [28, 0], oFoot: [-28, 0] });
@@ -18,23 +19,24 @@ const BOUNCE = P({ hipY: 128, torso: 80, rUpper: -40, rFore: 10, racket: 70, oUp
 // 하이 클리어: 1박 반대발, 2박 라켓발 + 라켓 머리 위 대각선 앞, 3박 팔꿈치 앞·라켓 헤드 엉덩이까지.
 const HC1 = P({ hipX: -10, hipY: 126, torso: 92, rUpper: 20, rFore: 70, racket: 100, oUpper: 30, oFore: 50, rFoot: [30, 0], oFoot: [-75, 0] });
 const HC2 = P({ hipX: -45, hipY: 128, torso: 95, rUpper: 60, rFore: 95, racket: 60, oUpper: 50, oFore: 60, rFoot: [-15, 0], oFoot: [-80, 0] });
-const HC3 = P({ hipX: -45, hipY: 126, torso: 95, rUpper: 35, rFore: 160, racket: -95, oUpper: 55, oFore: 70, rFoot: [-15, 0], oFoot: [-80, 0] });
+const HC3 = P({ hipX: -45, hipY: 126, torso: 95, rUpper: 35, rFore: 175, racket: -105, oUpper: 55, oFore: 70, rFoot: [-15, 0], oFoot: [-80, 0], racketBehind: 1 });
 const HC_HIT = P({ hipX: -40, hipY: 134, torso: 88, rUpper: 85, rFore: 88, racket: 90, oUpper: -50, oFore: -80, rFoot: [-10, 0], oFoot: [-70, 0] });
 const HC_FOLLOW = P({ hipX: -30, hipY: 130, torso: 78, rUpper: -30, rFore: -60, racket: -100, oUpper: -70, oFore: -90, rFoot: [0, 0], oFoot: [-60, 0] });
 
 // 스매시: 3박에 점프해서 공중, 타점은 조금 앞.
-const SM3 = P({ hipX: -45, hipY: 170, torso: 95, rUpper: 35, rFore: 160, racket: -95, oUpper: 55, oFore: 70, rFoot: [-10, 35], oFoot: [-60, 45] });
-const SM_HIT = P({ hipX: -40, hipY: 175, torso: 80, rUpper: 70, rFore: 75, racket: 70, oUpper: -40, oFore: -80, rFoot: [-5, 40], oFoot: [-60, 30] });
+const SM3 = P({ hipX: -45, hipY: 205, torso: 95, rUpper: 35, rFore: 175, racket: -105, oUpper: 55, oFore: 70, rFoot: [-10, 70], oFoot: [-60, 80], racketBehind: 1 });
+const SM_HIT = P({ hipX: -40, hipY: 205, torso: 80, rUpper: 70, rFore: 75, racket: 70, oUpper: -40, oFore: -80, rFoot: [-5, 70], oFoot: [-60, 60] });
 const SM_FOLLOW = P({ hipX: -20, hipY: 122, torso: 70, rUpper: -50, rFore: -70, racket: -110, oUpper: -70, oFore: -90, rFoot: [20, 0], oFoot: [-55, 0] });
 
 // 언더 클리어: 1박 반대발 + 팔 앞으로(헤드 아래), hit은 라켓발 런지 + 위로 던지듯.
 const UC1 = {
   fore: P({ hipX: 20, hipY: 122, torso: 70, rUpper: -15, rFore: -20, racket: -110, oUpper: -100, oFore: -120, rFoot: [50, 0], oFoot: [5, 0] }),
-  back: P({ hipX: 20, hipY: 122, torso: 70, rUpper: 10, rFore: -35, racket: -80, oUpper: -100, oFore: -120, rFoot: [50, 0], oFoot: [5, 0] }),
+  // 백핸드: 팔꿈치가 먼저 나가고 손목·라켓이 아래로 처진 모양
+  back: P({ hipX: 20, hipY: 122, torso: 70, rUpper: 35, rFore: -55, racket: -95, oUpper: -100, oFore: -120, rFoot: [50, 0], oFoot: [5, 0] }),
 };
 const UC_HIT = {
   fore: P({ hipX: 40, hipY: 105, torso: 65, rUpper: -5, rFore: 20, racket: 70, oUpper: -150, oFore: -160, rFoot: [115, 0], oFoot: [-10, 0] }),
-  back: P({ hipX: 40, hipY: 105, torso: 65, rUpper: 15, rFore: 30, racket: 80, oUpper: -150, oFore: -160, rFoot: [115, 0], oFoot: [-10, 0] }),
+  back: P({ hipX: 40, hipY: 105, torso: 65, rUpper: 30, rFore: 50, racket: 80, oUpper: -150, oFore: -160, rFoot: [115, 0], oFoot: [-10, 0] }),
 };
 const UC_FOLLOW = {
   fore: P({ hipX: 35, hipY: 110, torso: 72, rUpper: 30, rFore: 70, racket: 110, oUpper: -140, oFore: -150, rFoot: [105, 0], oFoot: [-5, 0] }),

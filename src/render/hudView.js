@@ -1,0 +1,58 @@
+// 화면 안내(HUD)에 보여 줄 내용(브라우저 API 없음).
+import { stepLabels, footSteps, footSide, bannerText, MOTION_BEATS } from '../core/motions.js';
+
+export const SIDE_COLORS = Object.freeze({ left: '#3A7BFF', right: '#FF4D4D' });
+
+function activeShot(match, beat, receiver) {
+  let cur = null;
+  for (const s of match.shots) {
+    if (s.hitBeat > beat) break;
+    if (s.receiver === receiver && beat < s.receiveBeat + 0.5) cur = s;
+  }
+  return cur;
+}
+
+export function bpmAtBeat(match, beat) {
+  let bpm = match.config.tempo.startBpm;
+  for (const e of match.tempoEvents) if (e.beat <= beat) bpm = e.bpm;
+  return bpm;
+}
+
+function guideFor(shot, beat, handedness, active) {
+  const beats = MOTION_BEATS[shot.receiveMotion];
+  const colors = new Array(beats + 1).fill(null);
+  for (const f of footSteps(shot.receiveMotion)) colors[f.beat] = SIDE_COLORS[footSide(f.foot, handedness)];
+  return {
+    labels: stepLabels(shot.receiveMotion, handedness),
+    colors,
+    index: Math.min(Math.floor(beat - shot.hitBeat), beats),
+    active,
+    hitRing: Math.max(0, Math.min(1, shot.receiveBeat - beat)),
+  };
+}
+
+export function hudView({ match, beat, handedness, lastJudgment }) {
+  let banner = null;
+  if (match.chanceEvents.some((c) => c.beat <= beat && beat < c.beat + 2)) banner = '찬스!';
+  const mine = activeShot(match, beat, 'me');
+  if (!banner && mine && beat < mine.hitBeat + 1.5) banner = bannerText(mine.receiveMotion, mine.side);
+  let guide = null;
+  if (mine) guide = guideFor(mine, beat, handedness, true);
+  else if (match.mode === 'doubles') {
+    const partner = activeShot(match, beat, 'partner');
+    if (partner) guide = guideFor(partner, beat, handedness, false);
+  }
+  const judgment = lastJudgment && beat - lastJudgment.beat < 1 && beat >= lastJudgment.beat
+    ? { text: lastJudgment.text, age: beat - lastJudgment.beat, kind: lastJudgment.kind }
+    : null;
+  return {
+    score: match.scoreAt(beat),
+    bpm: bpmAtBeat(match, beat),
+    streak: match.streak,
+    chanceStreak: match.config.rally.chanceStreak,
+    chance: match.chance,
+    banner,
+    guide,
+    judgment,
+  };
+}
