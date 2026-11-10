@@ -1,0 +1,19 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createMatch } from '../src/core/match.js';
+import { STAGE } from '../src/render/layout.js';
+import { contactAt } from '../src/render/choreo.js';
+import { shuttleState } from '../src/render/shuttle.js';
+import { play } from './helpers.js';
+
+const games = () => [1, 2, 3].flatMap(seed => ['singles', 'doubles'].map(mode => { const m = createMatch({ mode, seed }); m.start(0); play(m, s => (s.id % 7 === 0 ? 'miss' : 'good')); return m; }));
+
+test('셔틀은 보낸 사람 타점에서 출발해 받는 사람 타점에 도착', () => { const m = games()[1]; const ca = (id, b) => contactAt(m, id, b);
+  for (const s of m.shots.slice(0, 20)) { const a = shuttleState(m, s.hitBeat, { contactAt: ca }), b = shuttleState(m, s.receiveBeat - 1e-6, { contactAt: ca });
+    assert.ok(Math.abs(a.x - ca(s.hitter, s.hitBeat).x) < 1e-6); assert.ok(Math.abs(b.x - ca(s.receiver, s.receiveBeat).x) < 1); } });
+test('모든 궤적은 네트를 넘는다', () => { for (const m of games()) { const ca = (id, b) => contactAt(m, id, b);
+  for (const s of m.shots) { let prev = shuttleState(m, s.hitBeat, { contactAt: ca });
+    for (let b = s.hitBeat + 0.01; b < s.receiveBeat; b += 0.01) { const cur = shuttleState(m, b, { contactAt: ca });
+      if ((prev.x - STAGE.netX) * (cur.x - STAGE.netX) <= 0) assert.ok(cur.y < STAGE.netTopY - 10, `${s.flight} y=${cur.y}`); prev = cur; } } } });
+test('실패하면 바닥으로', () => { const m = createMatch({ seed: 1 }); m.start(0); play(m, () => 'miss'); const ca = (id, b) => contactAt(m, id, b);
+  const st = shuttleState(m, m.points[0].beat + 0.6, { contactAt: ca }); assert.ok(st.visible && st.falling); assert.equal(st.y, STAGE.floorY); });
