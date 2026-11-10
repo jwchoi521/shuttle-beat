@@ -11,9 +11,18 @@ export function teamOf(id) {
   return TEAM[id];
 }
 
+// 복식에서 우리 편 공을 누가 받을지. 찬스 강제면 나, 파트너는 연속 maxPartnerStreak번까지.
+export function chooseUsReceiver({ rng, partnerStreak, forced, config }) {
+  if (forced) return 'me';
+  if (partnerStreak >= config.doubles.maxPartnerStreak) return 'me';
+  return rng() < config.doubles.playerReceiveProb ? 'me' : 'partner';
+}
+
 class Match {
   #rng;
   #rallyHits = 0;
+  #partnerStreak = 0;
+  #oppServes = 0;
   #base = 0;
   #nextId = 1;
 
@@ -67,20 +76,27 @@ class Match {
     this.#rallyHits = 0;
     this.streak = 0;
     this.chance = false;
+    this.#partnerStreak = 0;
     const t = this.config.tempo;
     this.#base = Math.min(t.maxBpm, t.startBpm + t.perPointBpm * this.points.length);
     this.tempoEvents.push({ beat: tempoBeat, bpm: this.#base });
     const server = this.#server();
-    const receiver = this.#receiver(teamOf(server) === 'us' ? 'them' : 'us');
+    const receiver = this.#receiver(teamOf(server) === 'us' ? 'them' : 'us', false);
     this.#advance(this.#makeShot({ hitter: server, motion: 'serve', hitBeat: serveBeat, flight: 'long', receiver, winner: false }));
   }
 
   #server() {
-    return this.servingTeam === 'us' ? 'me' : 'opp1';
+    if (this.servingTeam === 'us') return 'me';
+    if (this.mode !== 'doubles') return 'opp1';
+    return this.#oppServes++ % 2 === 0 ? 'opp1' : 'opp2';
   }
 
-  #receiver(team) {
-    return team === 'us' ? 'me' : 'opp1';
+  #receiver(team, forced) {
+    if (this.mode !== 'doubles') return team === 'us' ? 'me' : 'opp1';
+    if (team === 'them') return this.#rng() < 0.5 ? 'opp1' : 'opp2';
+    const r = chooseUsReceiver({ rng: this.#rng, partnerStreak: this.#partnerStreak, forced, config: this.config });
+    this.#partnerStreak = r === 'partner' ? this.#partnerStreak + 1 : 0;
+    return r;
   }
 
   #makeShot({ hitter, motion, hitBeat, flight, receiver, winner }) {
@@ -124,7 +140,8 @@ class Match {
       }
     }
     const flight = this.#flight(motion, team);
-    const receiver = this.#receiver(team === 'us' ? 'them' : 'us');
+    const forced = this.chance && team === 'them' && motion === 'highClear';
+    const receiver = this.#receiver(team === 'us' ? 'them' : 'us', forced);
     this.#advance(this.#makeShot({ hitter, motion, hitBeat, flight, receiver, winner }));
   }
 
