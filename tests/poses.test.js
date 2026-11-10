@@ -1,0 +1,39 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DIMS, solveSkeleton } from '../src/render/skeleton.js';
+import { READY, poseAt, contactPose } from '../src/render/poses.js';
+
+const S = (m, b, side = null) => solveSkeleton(poseAt(m, b, { side }));
+const C = (m, side = null) => solveSkeleton(contactPose(m, side));
+const foot = s => Math.min(s.rAnkle.y, s.oAnkle.y);
+const M4 = ['highClear', 'smash'], M2 = ['underClear', 'push'];
+
+test('서 있는 자세는 발이 바닥에', () => {
+  const ground = [solveSkeleton(READY), ...['highClear', 'underClear', 'push'].flatMap(m => [0, 1, ...(M4.includes(m) ? [2, 3] : [])].map(b => S(m, b, 'fore'))),
+    S('smash', 0), S('smash', 1), S('smash', 2), C('highClear'), C('underClear', 'fore'), C('underClear', 'back'), C('push')];
+  for (const s of ground) assert.ok(Math.abs(foot(s)) <= 6); });
+test('키는 315 이상', () => { const s = solveSkeleton(READY); assert.ok(s.head.y + DIMS.headR >= 315); });
+test('바운스: 다리 벌리고 무릎 굽힘', () => { for (const m of [...M4, ...M2]) { const s = S(m, 0, 'fore');
+  assert.ok(Math.abs(s.rAnkle.x - s.oAnkle.x) >= 60); assert.ok(s.hip.y < DIMS.thigh + DIMS.shin - 10); } });
+test('1박은 반대발, 2박은 라켓발', () => { for (const m of [...M4, ...M2]) assert.ok(Math.abs(S(m, 1, 'fore').oAnkle.x - S(m, 0, 'fore').oAnkle.x) >= 30);
+  for (const m of M4) assert.ok(Math.abs(S(m, 2).rAnkle.x - S(m, 1).rAnkle.x) >= 30);
+  for (const m of M2) assert.ok(Math.abs(C(m, 'fore').rAnkle.x - S(m, 1, 'fore').rAnkle.x) >= 30); });
+test('하이 클리어 2박: 라켓이 머리 위 대각선 앞', () => { const s = S('highClear', 2); assert.ok(s.racketTip.y > s.head.y && s.racketTip.x > s.shoulder.x); });
+test('하이 클리어·스매시 3박: 팔꿈치가 앞·위, 라켓 헤드가 엉덩이 근처', () => { for (const m of M4) { const s = S(m, 3);
+  assert.ok(s.rElbow.y >= s.shoulder.y && s.rElbow.x > s.shoulder.x); assert.ok(s.racketTip.y < s.rHand.y); assert.ok(Math.abs(s.racketTip.y - s.hip.y) <= 50); } });
+test('하이 클리어 타점은 머리 위', () => { const c = C('highClear'); assert.ok(c.racketHead.y > c.head.y + 80); assert.ok(Math.abs(c.racketHead.x - c.head.x) <= 40); });
+test('스매시: 3박과 타점에서 공중, 타점은 조금 앞', () => { assert.ok(foot(S('smash', 3)) >= 20); assert.ok(foot(C('smash')) >= 20);
+  assert.ok(C('smash').racketHead.x >= C('highClear').racketHead.x + 30); });
+test('언더 클리어 1박: 팔 앞으로, 헤드 아래', () => { for (const side of ['fore', 'back']) { const s = S('underClear', 1, side);
+  assert.ok(s.rHand.x > s.shoulder.x + 80); assert.ok(s.racketTip.y < s.rHand.y); } });
+test('언더 클리어 포핸드와 백핸드는 모양이 다르다', () => assert.ok(Math.abs(poseAt('underClear', 1, { side: 'fore' }).rUpper - poseAt('underClear', 1, { side: 'back' }).rUpper) >= 20));
+test('언더 클리어 타점: 위로 던지듯, 라켓발 런지', () => { for (const side of ['fore', 'back']) { const c = C('underClear', side);
+  assert.ok(c.racketTip.y > c.rHand.y); assert.ok(c.rAnkle.x - c.oAnkle.x >= 60); } });
+test('푸쉬 1박: 팔은 위 대각선, 헤드는 대각선 위', () => { const s = S('push', 1); assert.ok(s.rHand.y > s.shoulder.y); assert.ok(s.racketTip.y > s.rHand.y && s.racketTip.x > s.rHand.x); });
+test('푸쉬 타점: 라켓을 내리며 앞으로', () => { const c = C('push'), s = S('push', 1);
+  assert.ok(c.racketTip.y <= s.racketTip.y - 20); assert.ok(c.racketTip.x > c.rHand.x + 60); assert.ok(c.rAnkle.x - c.oAnkle.x >= 60); });
+test('스윙 전에는 대기 자세 유지, 스윙하면 바로 타점 자세', () => {
+  assert.deepEqual(poseAt('highClear', 3.9), poseAt('highClear', 3)); assert.deepEqual(poseAt('highClear', 4.2), poseAt('highClear', 3));
+  assert.deepEqual(poseAt('highClear', 3.95, { swingBeat: 3.95 }), contactPose('highClear')); });
+test('보간 값은 양 끝 사이', () => { const a = poseAt('highClear', 1).rUpper, b = poseAt('highClear', 2).rUpper, m = poseAt('highClear', 1.5).rUpper;
+  assert.ok(m >= Math.min(a, b) && m <= Math.max(a, b)); });
