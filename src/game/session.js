@@ -42,9 +42,13 @@ export function startSession({ canvas, audio, settings, config = CONFIG, autopla
   let pausedAt = 0;
   let pausedSchedBeat = 0;
   let countInUntil = null;
+  let resuming = false;
+  let stopped = false;
+  let clickNodes = [];
   let raf = 0;
 
-  const currentBeat = () => heardBeat(tempoMap, now(), latency());
+  // 판정과 같은 기준(출력 지연 + 사용자 보정)으로 지금 들리는 박을 그린다.
+  const currentBeat = () => heardBeat(tempoMap, now(), latency(), settings.calibrationMs);
 
   function sync() {
     applied = syncTempo(tempoMap, match.tempoEvents, applied);
@@ -86,6 +90,10 @@ export function startSession({ canvas, audio, settings, config = CONFIG, autopla
     if (document.visibilityState === 'hidden') pause();
   };
   const onResize = () => renderer.resize();
+  // 전화·알림 등으로 오디오가 밖에서 끊기면(iOS 'interrupted') 시계가 멈추므로 일시정지 화면을 띄운다.
+  const onAudioState = () => {
+    if (!paused && !ended && !stopped && ac.state !== 'running') pause();
+  };
 
   function frame() {
     raf = requestAnimationFrame(frame);
@@ -93,7 +101,7 @@ export function startSession({ canvas, audio, settings, config = CONFIG, autopla
     sync();
     const lat = latency();
     const pending = match.pendingShot();
-    if (autoplay && pending && now() - lat >= tempoMap.timeAt(pending.receiveBeat)) {
+    if (autoplay && pending && now() - lat - settings.calibrationMs / 1000 >= tempoMap.timeAt(pending.receiveBeat)) {
       swingBeats.set(pending.id, pending.receiveBeat);
       judge('perfect', pending.receiveBeat);
     }
@@ -112,25 +120,49 @@ export function startSession({ canvas, audio, settings, config = CONFIG, autopla
     }
   }
 
+  function stopClicks(after) {
+    clickNodes = clickNodes.filter(({ node, time }) => {
+      if (time <= after) return true;
+      try { node.stop(); } catch { /* 이미 멈춤 */ }
+      return false;
+    });
+  }
+
   function pause() {
-    if (paused || ended) return;
+    if (paused || ended || stopped) return;
     paused = true;
-    frozenBeat = countInUntil ?? currentBeat();
     pausedAt = now();
-    pausedSchedBeat = tempoMap.beatAt(pausedAt);
+    stopClicks(pausedAt);
+    if (countInUntil === null) {
+      frozenBeat = currentBeat();
+      pausedSchedBeat = tempoMap.beatAt(pausedAt);
+    }
+    // 카운트 중에 다시 멈추면 처음 멈춘 박과 예약 위치를 그대로 쓴다.
     audio.suspend();
     onPauseChange(true);
   }
 
   async function resume() {
-    if (!paused || ended) return;
-    await audio.resume();
-    const beatSec = 60 / tempoMap.bpmAt(frozenBeat);
+    if (!paused || ended || stopped || resuming) return;
+    resuming = true;
+    try {
+      await audio.resume();
+    } finally {
+      resuming = false;
+    }
+    if (!paused || stopped) return;
+    // 카운트 4박은 음악 박자 위에: 멈춘 박 다음 정수 박(anchor) 바로 앞 4박에 클릭을 둔다.
+    const anchor = Math.ceil(frozenBeat - 1e-9);
+    const beatSec = 60 / tempoMap.bpmAt(anchor);
     const t0 = now() + 0.1;
     scheduler.cancelAfter(pausedAt);
-    tempoMap.shift(t0 + 4 * beatSec - tempoMap.timeAt(frozenBeat));
+    tempoMap.shift(t0 + 4 * beatSec - tempoMap.timeAt(anchor));
     scheduler.seek(pausedSchedBeat);
-    for (let k = 0; k < 4; k++) audio.voices.click(t0 + k * beatSec, { accent: k === 0, gain: 1 });
+    clickNodes = [];
+    for (let k = 0; k < 4; k++) {
+      const time = t0 + k * beatSec;
+      for (const node of audio.voices.click(time, { accent: k === 0, gain: 1 })) clickNodes.push({ node, time });
+    }
     countInUntil = frozenBeat;
     paused = false;
     onPauseChange(false);
@@ -139,6 +171,9 @@ export function startSession({ canvas, audio, settings, config = CONFIG, autopla
   const timer = setInterval(() => { if (!paused) sync(); }, config.audio.tickMs);
 
   function stop() {
+    stopped = true;
+    stopClicks(-Infinity);
+    ac.removeEventListener?.('statechange', onAudioState);
     cancelAnimationFrame(raf);
     clearInterval(timer);
     canvas.removeEventListener('pointerdown', onPointer);
@@ -154,8 +189,11 @@ export function startSession({ canvas, audio, settings, config = CONFIG, autopla
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('pagehide', pause);
   window.addEventListener('resize', onResize);
+  ac.addEventListener?.('statechange', onAudioState);
   sync();
   raf = requestAnimationFrame(frame);
+  // 시작부터 오디오가 멈춰 있으면(백그라운드에서 돌아온 직후 등) 계속하기로 다시 깨우게 한다.
+  if (ac.state && ac.state !== 'running') pause();
 
   return {
     match,

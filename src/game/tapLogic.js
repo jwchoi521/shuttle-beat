@@ -9,15 +9,16 @@ function offsetFor({ match, tempoMap, tapAudioTime, latency, calibMs }) {
   return { shot, offset: tapOffsetMs({ tapAudioTime, calibMs, targetTime, latency }) };
 }
 
+const nearFor = (tempoMap, shot, config) => nearWindowMs(tempoMap.bpmAt(shot.receiveBeat), config.judge);
+
 export function classifyTap({ match, tempoMap, tapAudioTime, latency, calibMs, config }) {
   const r = offsetFor({ match, tempoMap, tapAudioTime, latency, calibMs });
   if (!r) return null;
-  const near = nearWindowMs(tempoMap.bpmAt(r.shot.receiveBeat), config.judge);
-  const verdict = judgeTap(r.offset, near, config.judge);
+  const verdict = judgeTap(r.offset, nearFor(tempoMap, r.shot, config), config.judge);
   return verdict ? { shot: r.shot, verdict } : null;
 }
 
 export function expiredShot({ match, tempoMap, audioNow, latency, calibMs, config }) {
   const r = offsetFor({ match, tempoMap, tapAudioTime: audioNow, latency, calibMs });
-  return r && isExpired(r.offset, config.judge) ? r.shot : null;
+  return r && isExpired(r.offset, nearFor(tempoMap, r.shot, config)) ? r.shot : null;
 }

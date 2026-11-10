@@ -11,6 +11,7 @@ export function judgeTap(offsetMs, nearMs, judgeCfg) {
   return null;
 }
 
-export function isExpired(offsetMs, judgeCfg) {
-  return offsetMs > judgeCfg.goodMs;
+// 탭 없이 판정 구간(±0.5박)이 끝나면 실패. 그 전에 들어온 늦은 탭은 '늦어요'로 판정된다.
+export function isExpired(offsetMs, nearMs) {
+  return offsetMs > nearMs;
 }

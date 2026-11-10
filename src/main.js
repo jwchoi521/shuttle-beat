@@ -56,7 +56,7 @@ function showGame(root) {
     onEnd: (summary) => go(showResult, {
       summary,
       mode: state.settings.mode,
-      onAgain: () => go(showGame),
+      onAgain: async () => { await ensureAudio(); go(showGame); },
       onHome: () => go(showTitle, titleProps),
     }),
     onPauseChange: (paused) => {

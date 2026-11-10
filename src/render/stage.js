@@ -1,5 +1,9 @@
 // 1600×900 논리 화면을 실제 캔버스에 맞춰 확대하고 가운데 레터박스로 놓는다.
 import { STAGE } from './layout.js';
+import { ensureRoundRect } from './roundRect.js';
+
+if (typeof CanvasRenderingContext2D !== 'undefined') ensureRoundRect(CanvasRenderingContext2D.prototype);
+if (typeof OffscreenCanvasRenderingContext2D !== 'undefined') ensureRoundRect(OffscreenCanvasRenderingContext2D.prototype);
 
 export function createStage(canvas) {
   const ctx = canvas.getContext('2d');

@@ -24,6 +24,8 @@ export function showCalibrate(root, { audio, settings, onSave, onBack }) {
   pad.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     taps.push(eventToAudioTime(e.timeStamp, performance.now(), audio.ctx.currentTime));
+    // 점은 소리가 아니라 탭에 맞춰 켠다(블루투스면 화면이 소리보다 앞서서, 점을 보고 탭하게 되므로).
+    dots.children[taps.length - 1]?.classList.add('on');
     pad.classList.remove('hit');
     void pad.offsetWidth;
     pad.classList.add('hit');
@@ -35,21 +37,19 @@ export function showCalibrate(root, { audio, settings, onSave, onBack }) {
     actions.replaceChildren(...buttons);
   }
 
-  function run() {
+  async function run() {
     clear();
     taps = [];
+    await audio.unlock();
     const spb = 60 / c.bpm;
     const t0 = audio.ctx.currentTime + 1;
     const clicks = Array.from({ length: c.clicks }, (_, k) => t0 + k * spb);
     clicks.forEach((t, k) => audio.voices.click(t, { accent: k % 4 === 0, gain: 1 }));
     dots.replaceChildren(...clicks.map(() => el('i')));
-    clicks.forEach((t, k) => {
-      timers.push(setTimeout(() => dots.children[k]?.classList.add('on'), (t - audio.ctx.currentTime) * 1000));
-    });
     info.textContent = '삑 소리에 맞춰 화면을 탭하세요';
     actions.replaceChildren();
     pad.removeAttribute('disabled');
-    const endIn = (clicks.at(-1) + 1 - audio.ctx.currentTime) * 1000;
+    const endIn = (clicks[clicks.length - 1] + 1 - audio.ctx.currentTime) * 1000;
     timers.push(setTimeout(() => finish(clicks), endIn));
   }
 

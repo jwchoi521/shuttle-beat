@@ -12,9 +12,9 @@ export function tapOffsetMs({ tapAudioTime, calibMs, targetTime, latency }) {
   return (tapAudioTime - calibMs / 1000 - (targetTime + latency)) * 1000;
 }
 
-// 소리는 예약 시각 + 출력 지연에 들린다. 지금 들리는 박.
-export function heardBeat(tempoMap, audioNow, latency) {
-  return tempoMap.beatAt(audioNow - latency);
+// 소리는 예약 시각 + 출력 지연(+ 사용자 보정)에 들린다. 지금 들리는 박.
+export function heardBeat(tempoMap, audioNow, latency, calibMs = 0) {
+  return tempoMap.beatAt(audioNow - latency - calibMs / 1000);
 }
 
 function median(values) {
@@ -23,19 +23,25 @@ function median(values) {
   return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
 }
 
-// 메트로놈 탭 결과로 보정값(ms)을 구한다. 유효한 탭이 적으면 null.
+// 메트로놈 탭 결과로 보정값(ms)을 구한다.
+// 클릭 하나에는 가장 가까운 탭 하나만 쓰고, 서로 다른 클릭에 맞춘 탭이 적거나 탭이 너무 흩어져 있으면 null.
 export function calibrationFromTaps({ tapTimes, clickTimes, latency, config }) {
   const c = config.calibration;
-  const offsets = [];
+  const perClick = new Map();
   for (const tap of tapTimes) {
+    let idx = -1;
     let best = Infinity;
-    for (const click of clickTimes) {
+    clickTimes.forEach((click, i) => {
       const o = (tap - (click + latency)) * 1000;
-      if (Math.abs(o) < Math.abs(best)) best = o;
-    }
-    if (Math.abs(best) <= c.validWindowMs) offsets.push(best);
+      if (Math.abs(o) < Math.abs(best)) { best = o; idx = i; }
+    });
+    if (Math.abs(best) > c.validWindowMs) continue;
+    if (!perClick.has(idx) || Math.abs(best) < Math.abs(perClick.get(idx))) perClick.set(idx, best);
   }
+  const offsets = [...perClick.values()];
   if (offsets.length < c.minValidTaps) return null;
-  const clamped = Math.max(-c.maxOffsetMs, Math.min(c.maxOffsetMs, median(offsets)));
+  const mid = median(offsets);
+  if (median(offsets.map((o) => Math.abs(o - mid))) > c.maxSpreadMs) return null;
+  const clamped = Math.max(-c.maxOffsetMs, Math.min(c.maxOffsetMs, mid));
   return Math.round(clamped) || 0;
 }

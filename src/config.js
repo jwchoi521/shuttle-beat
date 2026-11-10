@@ -6,7 +6,8 @@ export const CONFIG = {
   rally: { chanceStreak: 6 },
   match: { targetPoints: 3 },
   doubles: { playerReceiveProb: 0.55, maxPartnerStreak: 2 },
-  calibration: { clicks: 8, bpm: 100, minValidTaps: 4, validWindowMs: 400, maxOffsetMs: 250 },
+  // 클릭 간격의 절반(80BPM → 375ms)이 유효 범위(300ms)보다 커야 엇박 탭과 헷갈리지 않는다.
+  calibration: { clicks: 8, bpm: 80, minValidTaps: 4, validWindowMs: 300, maxOffsetMs: 250, maxSpreadMs: 50 },
   flow: { introBeats: 8, pointBeats: 4, resetBeats: 4, beatsPerBar: 4, resultDelayBeats: 8 },
   audio: { lookaheadSec: 0.12, tickMs: 25, startLeadSec: 0.3 },
 };
