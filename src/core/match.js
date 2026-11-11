@@ -198,7 +198,8 @@ class Match {
     const t = this.config.tempo;
     this.#rallyHits++;
     this.tempoEvents.push({ beat: hitBeat + 1, bpm: Math.min(t.maxBpm, this.#base + this.#perHit * this.#rallyHits) });
-    if (this.humans.has(hitter)) {
+    // 찬스까지의 연속 기록은 사람의 '완벽'만 센다('좋아'는 세지 않지만 기록을 없애지도 않음).
+    if (this.humans.has(hitter) && prev.result === 'perfect') {
       this.#streak[team]++;
       if (this.#streak[team] >= this.config.rally.chanceStreak && !this.#chance[team]) {
         this.#chance[team] = true;

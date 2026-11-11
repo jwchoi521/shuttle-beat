@@ -80,7 +80,7 @@ test('찬스에서 좋아면 힘없이 떠서 상대가 스매시·푸쉬로 공
     assert.ok(['smashDown', 'pushDown'].includes(back.flight));
     assert.deepEqual(m.score, { us: 0, them: 0 });
     assert.equal(m.chance, false);
-    assert.equal(m.streak, 1);
+    assert.equal(m.streak, 0);
   }
 });
 
@@ -122,4 +122,28 @@ test('언더 클리어를 좋아로 받으면 짧게 떠서 상대가 다시 스
 
 test('최고 템포에서도 판정 구간(반 박)이 좋아 범위보다 넓다', () => {
   assert.ok((CONFIG.judge.nearBeats * 60000) / CONFIG.tempo.maxBpm > CONFIG.judge.goodMs + 20);
+});
+
+test('찬스까지 세는 연속 기록은 완벽만 센다(좋아는 세지 않지만 기록을 없애지도 않음)', () => {
+  let checked = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const m = createMatch({ seed }); m.start(0);
+    // 좋아는 하이 클리어 받기에만 섞는다(찬스 결정타는 완벽이라 한 랠리에 찬스가 한 번).
+    play(m, (s) => (s.id % 3 === 0 && s.receiveMotion === 'highClear' ? 'good' : 'perfect'));
+    for (const c of m.chanceEvents) {
+      const hit = m.shots.find((s) => s.hitBeat + 1 === c.beat && s.hitter === 'me');
+      const mine = m.shots.filter((s) => s.rally === hit.rally && s.receiver === 'me' && s.receiveBeat <= hit.hitBeat);
+      assert.equal(mine.filter((s) => s.result === 'perfect').length, 6);
+      assert.equal(mine.at(-1).result, 'perfect');
+      if (mine.some((s) => s.result === 'good')) checked++;
+    }
+  }
+  assert.ok(checked > 0);
+});
+
+test('좋아만 치면 찬스가 오지 않는다', () => {
+  const m = createMatch({ seed: 2 }); m.start(0);
+  for (let i = 0; i < 40; i++) m.resolvePlayer('good');
+  assert.equal(m.chanceEvents.length, 0);
+  assert.equal(m.streak, 0);
 });
