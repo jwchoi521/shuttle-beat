@@ -52,7 +52,7 @@ export function perspective(match, viewer = 'me', { localResult = () => undefine
     const last = src[src.length - 1];
     const waiting = last && last.result === null && last.next && match.humans.has(last.receiver);
     const mine = waiting && last.receiver === viewer ? localResult(last.id) : undefined;
-    const plan = !waiting ? null : last.receiver !== viewer ? last.next : returnPlanFor(last, mine, match.config);
+    const plan = !waiting ? null : last.receiver !== viewer ? last.next : returnPlanFor(last, mine);
     const key = `${src.length}:${plan ? 1 : 0}:${mine ?? ''}`;
     if (key !== shotsKey) {
       shotsKey = key;

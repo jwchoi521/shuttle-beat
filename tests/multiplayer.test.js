@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMatch, teamOf } from '../src/core/match.js';
 import { CONFIG } from '../src/config.js';
+import { MOTION_BEATS, receiveMotionFor } from '../src/core/motions.js';
 
 // 여러 사람: 대기 공의 받는 사람이 판정을 넣는다.
 function playAll(m, policy, max = 3000) {
@@ -168,4 +169,45 @@ test('컴퓨터 상대: 점수가 날수록 타격마다 빨라지는 폭이 커
   const later = rallies.find((r) => r.points > 0 && r.bpms.length > 2 && r.bpms[2] < t.maxBpm);
   assert.ok(later);
   assert.ok(Math.abs(later.bpms[2] - later.bpms[1] - (t.perHitBpm + t.perHitPerPointBpm * later.points)) < 1e-9);
+});
+
+test('사람끼리: 다른 사람 화면이 미리 그린 공(완벽 가정)이, 완벽이든 좋아든 실제 공과 같다', () => {
+  let checked = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    for (const mode of ['singles', 'doubles']) {
+      const m = createMatch({ seed, mode, humans: mode === 'singles' ? ['me', 'opp1'] : ['me', 'opp1', 'partner', 'opp2'] }); m.start(0);
+      let k = seed;
+      for (let i = 0; i < 400 && !m.over; i++) {
+        const s = m.pendingShot();
+        const planned = s.next;
+        k = (k * 1103515245 + 12345) % 2147483648;
+        const res = s.power ? 'perfect' : (k >> 16) % 10 < 4 ? 'good' : 'perfect';
+        m.resolvePlayer(res, s.receiver);
+        const real = m.shots[m.shots.indexOf(s) + 1];
+        assert.deepEqual([real.flight, real.receiver, real.receiveBeat], [planned.flight, planned.receiver, s.receiveBeat + MOTION_BEATS[real.receiveMotion]]);
+        assert.equal(real.receiveMotion, receiveMotionFor(planned.flight));
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked > 1000);
+});
+
+test('사람끼리: 찬스 공격을 좋아로 치면 같은 공이 보통 스매시·푸쉬로 가고 찬스는 사라진다', () => {
+  let checked = 0;
+  for (let seed = 1; seed <= 10; seed++) {
+    const m = createMatch({ seed, humans: ['me', 'opp1'] }); m.start(0);
+    let p = m.pendingShot();
+    for (let i = 0; i < 300 && !p.next.power; i++) { m.resolvePlayer('perfect', p.receiver); p = m.pendingShot(); }
+    if (!p.next.power) continue;
+    const planned = p.next.flight;
+    m.resolvePlayer('good', p.receiver);
+    const atk = m.pendingShot();
+    assert.equal(atk.flight, planned);
+    assert.equal(atk.power, false);
+    assert.equal(atk.winner, false);
+    assert.equal(m.chanceOf(teamOf(atk.hitter)), false);
+    checked++;
+  }
+  assert.ok(checked > 3);
 });

@@ -94,7 +94,7 @@ class Match {
         this.#streak[team] = 0;
         this.#chance[team] = false;
       }
-      s.next = returnPlanFor(s, result, this.config);
+      s.next = returnPlanFor(s, result);
       this.#hit(s);
     }
     return true;
@@ -168,8 +168,13 @@ class Match {
     // 찬스 공격: 컴퓨터가 받으면 결정타(못 받음), 사람이 받으면 강타('완벽'으로만 막음).
     const winner = attack && !this.humans.has(receiver);
     const power = attack && this.humans.has(receiver);
-    // 힘없이 뜨는 공의 종류도 미리 정해 둔다(온라인에서 서버 확인 전에 화면에 바로 그리려고).
-    const weak = attack || s.power || (this.config.rally.pressureOnGood && motion === 'underClear');
+    // 강타를 막으면 언제나 힘없이 뜬다.
+    if (s.power) return { flight: this.#rng() < 0.5 ? 'mid' : 'short', receiver, winner, power };
+    // 사람끼리는 '좋아'여도 공이 바뀌지 않는다: 치는 사람의 판정을 받는 사람 휴대폰이 제때 알 수 없어서,
+    // 다른 사람 화면은 언제나 이 계획대로 미리 그린다.
+    const versus = this.humans.size > 1;
+    // 혼자 할 때 '좋아'로 칠 때 힘없이 뜨는 공의 종류도 미리 정해 둔다.
+    const weak = !versus && (attack || (this.config.rally.pressureOnGood && motion === 'underClear'));
     return weak ? { flight, receiver, winner, power, weakFlight: this.#rng() < 0.5 ? 'mid' : 'short' } : { flight, receiver, winner, power };
   }
 
@@ -252,15 +257,15 @@ class Match {
 }
 
 // 공 s를 result(완벽·좋아)로 돌려칠 때 실제로 나갈 공(못 막으면 null). 경기 엔진과 화면 미리 보기가 같이 쓴다.
-// 힘없이 떠서(중간·짧은 공) 상대가 다시 공격하는 경우:
-// 찬스 공격을 '좋아'로 칠 때, 스매시·푸쉬를 언더 클리어 '좋아'로 받을 때, 강타를 '완벽'으로 막을 때('좋아'로는 못 막음).
-export function returnPlanFor(s, result, config) {
+// 강타는 '완벽'으로만 막고, 막으면 힘없이 뜬다(계획에 이미 들어 있음).
+// '좋아'면 찬스 공격(결정타·강타)이 보통 공이 되고, 혼자 할 때는 계획해 둔 힘없이 뜨는 공(weakFlight)으로 바뀐다
+// (찬스 공격을 '좋아'로 칠 때, 스매시·푸쉬를 언더 클리어 '좋아'로 받을 때).
+export function returnPlanFor(s, result) {
   const n = s.next;
   if (!n || (result !== 'perfect' && result !== 'good')) return null;
-  const weak = { flight: n.weakFlight, receiver: n.receiver, winner: false, power: false };
-  if (s.power) return result === 'perfect' ? weak : null;
-  if (result === 'good' && n.weakFlight && (n.winner || n.power || config.rally.pressureOnGood)) return weak;
-  return { flight: n.flight, receiver: n.receiver, winner: n.winner, power: n.power };
+  if (s.power && result !== 'perfect') return null;
+  if (result === 'perfect') return { flight: n.flight, receiver: n.receiver, winner: n.winner, power: n.power };
+  return { flight: n.weakFlight ?? n.flight, receiver: n.receiver, winner: false, power: false };
 }
 
 export function createMatch({ mode = 'singles', seed = 1, config = CONFIG, humans = ['me'], steer = null } = {}) {
