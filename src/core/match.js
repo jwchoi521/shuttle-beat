@@ -85,22 +85,16 @@ class Match {
     this.statsBy[s.receiver][s.receiveMotion][result]++;
     if (result === 'miss') this.#score(otherTeam(teamOf(s.receiver)), s.receiveBeat, 'miss');
     else {
-      // 찬스 결정타는 완벽일 때만. 좋아면 힘없이 떠서(중간·짧은 공) 상대가 스매시·푸쉬로 공격하고, 찬스는 사라진다.
-      if (s.next?.winner && result !== 'perfect') this.#weakenChance(s);
-      // 스매시·푸쉬를 언더 클리어로 받을 때: 완벽이면 길게 걷어내고, 좋아면 짧게 떠서 상대가 다시 공격한다.
-      else if (this.config.rally.pressureOnGood && s.receiveMotion === 'underClear' && result !== 'perfect') s.next = { ...s.next, flight: this.#rng() < 0.5 ? 'mid' : 'short' };
+      // 찬스 결정타를 '좋아'로 치면 찬스가 사라진다.
+      if (s.next?.winner && result !== 'perfect') {
+        const team = teamOf(s.receiver);
+        this.#streak[team] = 0;
+        this.#chance[team] = false;
+      }
+      s.next = returnPlanFor(s, result, this.config);
       this.#hit(s);
     }
     return true;
-  }
-
-  #weakenChance(s) {
-    const team = teamOf(s.receiver);
-    this.#streak[team] = 0;
-    this.#chance[team] = false;
-    const flight = this.#rng() < 0.5 ? 'mid' : 'short';
-    const receiver = this.#receiver(otherTeam(team), false);
-    s.next = { flight, receiver, winner: false };
   }
 
   scoreAt(beat) {
@@ -164,7 +158,9 @@ class Match {
     const flight = this.#flight(motion, team, hitNo);
     const forced = this.#chance[other] && motion === 'highClear';
     const receiver = this.#receiver(other, forced);
-    return { flight, receiver, winner };
+    // '좋아'로 칠 때 힘없이 뜨는 공의 종류도 미리 정해 둔다(온라인에서 서버 확인 전에 화면에 바로 그리려고).
+    const weak = winner || (this.config.rally.pressureOnGood && motion === 'underClear');
+    return weak ? { flight, receiver, winner, weakFlight: this.#rng() < 0.5 ? 'mid' : 'short' } : { flight, receiver, winner };
   }
 
   #makeShot({ hitter, motion, hitBeat, flight, receiver, winner }) {
@@ -239,6 +235,15 @@ class Match {
     const serveBeat = Math.ceil((beat + f.pointBeats + f.resetBeats) / f.beatsPerBar) * f.beatsPerBar;
     this.#startRally(serveBeat, serveBeat - f.beatsPerBar);
   }
+}
+
+// 공 s를 result(완벽·좋아)로 돌려칠 때 실제로 나갈 공. 경기 엔진과 화면 미리 보기가 같이 쓴다.
+// 찬스 결정타를 '좋아'로 치거나, 스매시·푸쉬를 언더 클리어 '좋아'로 받으면 힘없이 떠서(중간·짧은 공) 상대가 다시 공격한다.
+export function returnPlanFor(s, result, config) {
+  const n = s.next;
+  if (!n || (result !== 'perfect' && result !== 'good')) return null;
+  if (result === 'good' && n.weakFlight && (n.winner || config.rally.pressureOnGood)) return { flight: n.weakFlight, receiver: n.receiver, winner: false };
+  return { flight: n.flight, receiver: n.receiver, winner: n.winner };
 }
 
 export function createMatch({ mode = 'singles', seed = 1, config = CONFIG, humans = ['me'], steer = null } = {}) {

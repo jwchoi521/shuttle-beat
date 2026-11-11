@@ -56,3 +56,34 @@ test('찬스·연속 기록은 보는 사람 팀 것만', () => {
   assert.equal(us.chanceEvents.length + them.chanceEvents.length, m.chanceEvents.length);
   assert.equal(them.winner, m.winner === 'us' ? 'them' : 'us');
 });
+
+test('온라인에서 내가 친 공은 서버 확인 전에도 바로 넘어가는 모습으로 그린다(판정별로 실제와 같은 공)', async () => {
+  const { returnPlanFor } = await import('../src/core/match.js');
+  for (const result of ['perfect', 'good']) {
+    for (let seed = 1; seed <= 6; seed++) {
+      const m = createMatch({ seed, humans: ['me', 'opp1'] }); m.start(0);
+      // 몇 번 주고받은 뒤의 내 차례에서 확인
+      for (let i = 0; i < 6; i++) { const s = m.pendingShot(); m.resolvePlayer('perfect', s.receiver); }
+      while (m.pendingShot().receiver !== 'me') { const s = m.pendingShot(); m.resolvePlayer('perfect', s.receiver); }
+      const pend = m.pendingShot();
+      const local = new Map([[pend.id, result]]);
+      const v = perspective(m, 'me', { localResult: (id) => local.get(id) });
+      const proj = v.shots.at(-1);
+      assert.equal(proj.projected, true);
+      assert.equal(proj.hitBeat, pend.receiveBeat);
+      const plan = returnPlanFor(pend, result, m.config);
+      assert.equal(proj.flight, plan.flight);
+      m.resolvePlayer(result, 'me');
+      const real = m.shots[m.shots.indexOf(pend) + 1];
+      assert.deepEqual([real.flight, real.receiver, real.winner], [proj.flight, 'opp1', proj.winner]);
+    }
+  }
+});
+
+test('실패로 보낸 공은 미리 넘기지 않는다', () => {
+  const m = createMatch({ seed: 1, humans: ['me', 'opp1'] }); m.start(0);
+  const pend = m.pendingShot();
+  const v = perspective(m, 'me', { localResult: () => 'miss' });
+  assert.equal(v.shots.length, m.shots.length);
+  assert.equal(v.shots.at(-1).id, pend.id);
+});

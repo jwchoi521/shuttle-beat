@@ -1,7 +1,8 @@
 // 보는 사람 기준 경기 보기. 경기 엔진은 절대 자리(me/partner/opp1/opp2, us/them)를 쓰고,
 // 화면·소리·안내는 언제나 "보는 사람 = me, 그 팀 = us"로 그리므로 이 보기로 이름을 바꿔 준다.
 // 다른 사람이 칠 차례인 공이 있으면, 그 사람이 돌려칠 공(계획)을 미리 붙여 보여 준다(projected).
-import { teamOf, otherTeam } from './match.js';
+// 온라인에서 내가 이미 쳤지만 서버 확인을 기다리는 공(localResult)도, 그 판정대로 나갈 공을 미리 보여 준다.
+import { teamOf, otherTeam, returnPlanFor } from './match.js';
 import { MOTION_BEATS, receiveMotionFor } from './motions.js';
 
 const MATE = { me: 'partner', partner: 'me', opp1: 'opp2', opp2: 'opp1' };
@@ -17,7 +18,7 @@ export function perspectiveMap(viewer) {
   };
 }
 
-export function perspective(match, viewer = 'me') {
+export function perspective(match, viewer = 'me', { localResult = () => undefined } = {}) {
   const { ids, teams } = perspectiveMap(viewer);
   const myTeam = teamOf(viewer);
   const theirTeam = otherTeam(myTeam);
@@ -35,8 +36,7 @@ export function perspective(match, viewer = 'me') {
     }
     return v;
   };
-  const project = (s) => {
-    const n = s.next;
+  const project = (s, n) => {
     const receiveMotion = receiveMotionFor(n.flight);
     return {
       id: -s.id, rally: s.rally, hitter: ids[s.receiver], team: teams[teamOf(s.receiver)], motion: s.receiveMotion,
@@ -50,12 +50,14 @@ export function perspective(match, viewer = 'me') {
   const shots = () => {
     const src = match.shots;
     const last = src[src.length - 1];
-    const other = last && last.result === null && last.next && last.receiver !== viewer && match.humans.has(last.receiver);
-    const key = `${src.length}:${other ? 1 : 0}`;
+    const waiting = last && last.result === null && last.next && match.humans.has(last.receiver);
+    const mine = waiting && last.receiver === viewer ? localResult(last.id) : undefined;
+    const plan = !waiting ? null : last.receiver !== viewer ? last.next : returnPlanFor(last, mine, match.config);
+    const key = `${src.length}:${plan ? 1 : 0}:${mine ?? ''}`;
     if (key !== shotsKey) {
       shotsKey = key;
       shotsList = src.map(wrap);
-      if (other) shotsList.push(project(last));
+      if (plan) shotsList.push(project(last, plan));
     }
     return shotsList;
   };

@@ -26,7 +26,9 @@ export function startSession({
   const calibSec = () => settings.calibrationMs / 1000;
   const match = game?.match ?? (() => { const m = createMatch({ mode: settings.mode, seed, config }); m.start(0); return m; })();
   const cfg = match.config;
-  const view = perspective(match, game?.viewer ?? 'me');
+  // 온라인: 내가 보낸 판정(공 id → 결과). 서버 확인 전에도 그 판정대로 공이 넘어가는 모습을 그린다.
+  const sent = new Map();
+  const view = perspective(match, game?.viewer ?? 'me', { localResult: (id) => sent.get(id) });
   // 온라인이면 서버가 정한 시작 시각에 0박이 "들리도록" 맞춘다.
   const anchorTime = () => (net
     ? serverToAudio({ serverMs: net.startAt, offsetMs: net.offsetMs(), perfNowMs: performance.now(), audioNow: now() }) - latency() - calibSec()
@@ -48,7 +50,6 @@ export function startSession({
 
   const renderer = createRenderer(canvas);
   const swingBeats = new Map();
-  const sent = new Set();
   let lastJudgment = null;
   let paused = false;
   let ended = false;
@@ -76,7 +77,7 @@ export function startSession({
     audio.voices[ok ? (verdict === 'perfect' ? 'hitPerfect' : 'hit') : 'miss'](now(), { gain: 1 });
     const result = ok ? verdict : 'miss';
     if (net) {
-      sent.add(shot.id);
+      sent.set(shot.id, result);
       net.send(shot.id, result);
     } else {
       view.resolvePlayer(result);
