@@ -80,17 +80,10 @@ function guideBar(ctx, g) {
 
 // 튜토리얼 진행표: 네 동작 중 끝낸 것은 초록, 지금 연습할 것은 노랑.
 const TUTORIAL_CHIPS = [['highClear', '하이 클리어'], ['underClear', '언더 클리어'], ['smash', '스매시'], ['push', '푸쉬']];
-function tutorialBoard(ctx, { done, target }) {
-  const w = 200, gap = 14, y = 22, h = 62;
-  let x = (STAGE.w - (w * 4 + gap * 3)) / 2;
-  for (const [motion, name] of TUTORIAL_CHIPS) {
-    const isDone = done.includes(motion);
-    const isNow = motion === target;
-    box(ctx, x, y, w, h, 18, isDone ? '#5CC97B' : isNow ? '#FFD23F' : '#FFFFFF', INK, isNow ? 7 : 5);
-    label(ctx, `${isDone ? '✓ ' : ''}${name}`, x + w / 2, y + h / 2, 30, isDone ? '#FFFFFF' : INK, { stroke: null });
-    x += w + gap;
-  }
-  label(ctx, '연습: 노란 동작을 성공하면 다음으로', STAGE.w / 2, 116, 28, INK);
+// 동작 버튼(완료 ✓, 지금 연습 중 노랑)은 화면 위 DOM 버튼(main.js)이 맡고, 캔버스에는 안내 문구만 그린다.
+function tutorialBoard(ctx, { target }) {
+  const name = TUTORIAL_CHIPS.find(([m]) => m === target)?.[1];
+  label(ctx, name ? `지금 연습: ${name} · 위 버튼으로 다른 동작을 고를 수 있어요` : '네 동작을 모두 해 봤어요!', STAGE.w / 2, 160, 30, INK);
 }
 
 // opts: { mode, judgeAt: {x, y} | null, tutorial: { done, target } | null }

@@ -53,15 +53,42 @@ function setSettings(s) {
 }
 
 // 경기 화면 틀: 캔버스 + 왼쪽 위 버튼들. sessionOptions는 startSession에 그대로 넘긴다.
-function gameScreen({ sessionOptions, allowPause = true, extraButton = null }) {
+const CHIP_NAMES = [['highClear', '하이 클리어'], ['underClear', '언더 클리어'], ['smash', '스매시'], ['push', '푸쉬']];
+
+// 튜토리얼 동작 버튼: 누르면 그 동작을 바로 연습한다. 끝낸 동작은 ✓, 지금 연습 중인 동작은 노랑.
+function tutorialChips(tutorial) {
+  const wrap = el('div', { class: 'tutorial-chips', role: 'group', 'aria-label': '연습할 동작 고르기' });
+  const buttons = CHIP_NAMES.map(([motion, name]) => {
+    const b = el('button', { class: 'chip', type: 'button' }, name);
+    b.addEventListener('click', () => { tutorial.select(motion); update(); });
+    wrap.append(b);
+    return [motion, name, b];
+  });
+  function update() {
+    const done = tutorial.done;
+    const target = tutorial.target;
+    for (const [motion, name, b] of buttons) {
+      b.textContent = done.includes(motion) ? `✓ ${name}` : name;
+      b.classList.toggle('done', done.includes(motion));
+      b.classList.toggle('now', motion === target);
+    }
+  }
+  update();
+  const timer = setInterval(update, 200);
+  return { node: wrap, stop: () => clearInterval(timer) };
+}
+
+function gameScreen({ sessionOptions, allowPause = true, extraButton = null, chipsFor = null }) {
   return (root) => {
     const canvas = el('canvas', { class: 'stage' });
     const muteBtn = el('button', { class: 'icon-btn', type: 'button', 'aria-label': '소리 켜기/끄기' }, state.audio.muted ? '🔇' : '🔊');
     const pauseBtn = allowPause ? el('button', { class: 'icon-btn', type: 'button', 'aria-label': '일시정지' }, '⏸') : null;
     const extra = extraButton ? el('button', { class: 'btn small-btn', type: 'button' }, extraButton.text) : null;
+    const chips = chipsFor ? tutorialChips(chipsFor) : null;
     const wrap = el('section', { class: 'game' },
       canvas,
       el('div', { class: 'hud-buttons' }, pauseBtn, muteBtn, extra),
+      chips?.node,
       el('div', { class: 'rotate-hint' }, '가로로 돌리면 더 크게 보여요'),
     );
     root.append(wrap);
@@ -90,7 +117,7 @@ function gameScreen({ sessionOptions, allowPause = true, extraButton = null }) {
       muteBtn.textContent = state.audio.muted ? '🔇' : '🔊';
     });
     if (import.meta.env.DEV || params.has('autoplay')) { window.__session = session; window.__audio = state.audio; }
-    return () => { session.stop(); closePause?.(); wrap.remove(); };
+    return () => { session.stop(); chips?.stop(); closePause?.(); wrap.remove(); };
   };
 }
 
@@ -119,6 +146,7 @@ function playTutorial(onDone, { allowPause = true } = {}) {
       onEnd: () => onDone(),
     },
     extraButton: { text: '건너뛰기', onClick: () => onDone() },
+    chipsFor: tutorial,
   }));
 }
 

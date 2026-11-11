@@ -36,3 +36,30 @@ test('튜토리얼은 느린 고정 템포이고 점수로 끝나지 않는다',
   assert.equal(t.match.over, false);
   assert.ok(t.match.tempoEvents.every((e) => e.bpm === t.match.config.tempo.startBpm));
 });
+
+test('원하는 동작을 골라 바로 연습할 수 있고, 끝내면 남은 동작으로 이어진다', () => {
+  for (const pick of ['push', 'smash', 'underClear']) {
+    const t = createTutorial({ seed: 7 });
+    t.select(pick);
+    assert.equal(t.target, pick);
+    let first = null;
+    for (let i = 0; i < 40 && !first; i++) {
+      const s = t.match.pendingShot();
+      if (s.receiveMotion !== 'highClear') first = s.receiveMotion;
+      t.match.resolvePlayer('good');
+    }
+    assert.equal(first, pick);
+    assert.ok(t.done.includes(pick));
+    assert.equal(t.target, TUTORIAL_ORDER.find((m) => !t.done.includes(m)));
+    assert.notEqual(t.target, pick);
+  }
+});
+
+test('이미 끝낸 동작도 다시 골라 연습할 수 있다', () => {
+  const t = createTutorial({ seed: 2 });
+  for (let i = 0; i < 60 && !t.finished; i++) t.match.resolvePlayer('good');
+  assert.equal(t.finished, true);
+  t.select('smash');
+  assert.equal(t.target, 'smash');
+  assert.equal(t.finished, false);
+});

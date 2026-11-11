@@ -38,17 +38,22 @@ test('하이 클리어·스매시: 1박에 왼발(반대발)이 뒤로, 2박에 
 test('언더 클리어·푸쉬: 1박에 왼발이 오른발 앞으로 교차, 타점에서 오른발이 왼발 앞으로', () => {
   for (const m of M2) for (const side of ['fore', 'back']) { const s0 = S(m, 0, side), s1 = S(m, 1, side), c = C(m, side);
     assert.ok(s1.oAnkle.x > s1.rAnkle.x); assert.ok(s1.oAnkle.x > s0.oAnkle.x + 30); assert.ok(c.rAnkle.x > s1.oAnkle.x + 30); } });
-test('푸쉬: 바운스 다음 박에 헤드를 머리 위로 들고, 타격 때 손은 머리 위에서 헤드를 앞 대각선 아래로 내려친다', () => {
-  const s1 = S('push', 1), c = C('push'), f = solveSkeleton(followPose('push')), uc = C('underClear', 'fore');
-  assert.ok(s1.rElbow.y > s1.shoulder.y + 30); assert.ok(s1.racketHead.y > s1.head.y + 80);
-  // 타점: 손은 머리보다 위, 헤드는 손보다 아래·앞(앞 대각선 아래)
-  assert.ok(c.rHand.y > c.head.y + 20);
-  assert.ok(c.racketTip.y < c.rHand.y - 30); assert.ok(c.racketTip.x > c.rHand.x + 60);
-  assert.ok(Math.abs(c.racketHead.y - c.head.y) <= 60);
-  // 언더 클리어(헤드가 손보다 위로 올려침)와 반대 방향
-  assert.ok(uc.racketTip.y > uc.rHand.y);
-  // 내려친 뒤 더 아래로
-  assert.ok(f.racketTip.y < c.racketTip.y - 60); assert.ok(f.racketTip.x > c.rHand.x); });
+test('푸쉬: 1박에 팔과 라켓이 수직 위로 서고, 타격 때 팔 전체가 수직에서 대각선 위로 내려오며 친다(손목을 꺾지 않음)', () => {
+  const p1 = poseAt('push', 1), s1 = S('push', 1), cp = contactPose('push'), c = C('push'), fp = followPose('push'), uc = C('underClear', 'fore');
+  // 1박: 팔이 거의 수직, 라켓도 위로
+  assert.ok(Math.abs(s1.rElbow.x - s1.shoulder.x) <= 20 && Math.abs(s1.rHand.x - s1.shoulder.x) <= 20);
+  assert.ok(s1.rHand.y > s1.rElbow.y && s1.rElbow.y > s1.shoulder.y);
+  assert.ok(Math.abs(s1.racketTip.x - s1.rHand.x) <= 40 && s1.racketTip.y > s1.rHand.y + 100);
+  assert.ok(p1.rUpper >= 75);
+  // 타점: 팔이 곧고(팔꿈치·손목을 거의 꺾지 않음) 대각선 위를 향함
+  assert.ok(Math.abs(cp.rUpper - cp.rFore) <= 15 && Math.abs(cp.racket - cp.rFore) <= 25);
+  assert.ok(cp.rUpper >= 25 && cp.rUpper <= 60);
+  assert.ok(p1.rUpper - cp.rUpper >= 30);
+  assert.ok(c.rHand.y > c.shoulder.y + 60 && c.racketHead.x > c.head.x + 100);
+  // 언더 클리어는 손이 어깨 높이 이하에서 올려침
+  assert.ok(uc.rHand.y < uc.shoulder.y + 30);
+  // 친 뒤 팔이 더 내려감
+  assert.ok(cp.rUpper - fp.rUpper >= 30 && solveSkeleton(fp).racketTip.y < c.racketTip.y - 60); });
 test('바운스 박: 살짝 뛰어올랐다가(발이 뜸) 무릎을 굽혀 눌렀다 이어진다', () => {
   for (const m of [...M4, ...M2]) {
     const base = poseAt(m, 0, { side: 'fore' });

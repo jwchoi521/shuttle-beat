@@ -48,12 +48,12 @@ const UC_FOLLOW = {
   back: P({ hipX: 70, hipY: 110, torso: 72, rUpper: 40, rFore: 80, racket: 115, oUpper: -140, oFore: -150, rFoot: [155, 0], oFoot: [70, 0] }),
 };
 
-// 푸쉬: 스매시를 작게 한 모양(점프 없음).
-// 1박: 왼발 교차 + 팔꿈치를 들고 라켓 헤드를 머리 위로.
-// hit: 오른발 런지 + 손은 머리 위에 둔 채 헤드를 앞 대각선 아래로 내려치며 맞힌다. follow: 더 아래로.
-const PU1 = P({ hipX: 30, hipY: 124, torso: 82, rUpper: 70, rFore: 105, racket: 80, oUpper: -40, oFore: -20, ...FWD1 });
-const PU_HIT = P({ hipX: 70, hipY: 112, torso: 80, rUpper: 70, rFore: 45, racket: -30, oUpper: -70, oFore: -100, ...FWD_HIT });
-const PU_FOLLOW = P({ hipX: 72, hipY: 112, torso: 76, rUpper: 30, rFore: -10, racket: -70, oUpper: -80, oFore: -100, ...FWD_HIT });
+// 푸쉬: 스매시를 작게 한 모양(점프 없음). 손목을 꺾지 않고 팔 전체를 어깨 축으로 내린다.
+// 1박: 왼발 교차 + 팔과 라켓을 수직 위로 세운다.
+// hit: 오른발 런지 + 곧게 편 팔이 수직에서 대각선 위(약 45°)까지 내려오며 맞힌다. follow: 팔이 수평까지 더 내려간다.
+const PU1 = P({ hipX: 30, hipY: 124, torso: 82, rUpper: 88, rFore: 90, racket: 85, oUpper: -40, oFore: -20, ...FWD1 });
+const PU_HIT = P({ hipX: 70, hipY: 112, torso: 80, rUpper: 45, rFore: 45, racket: 35, oUpper: -70, oFore: -100, ...FWD_HIT });
+const PU_FOLLOW = P({ hipX: 72, hipY: 112, torso: 76, rUpper: 5, rFore: 0, racket: -15, oUpper: -80, oFore: -100, ...FWD_HIT });
 
 // 서브(자동, 언더핸드 하이 서브). 4가지 학습 동작에는 들어가지 않는다.
 const SERVE_PREP = P({ hipY: 136, torso: 85, rUpper: -120, rFore: -100, racket: -150, oUpper: -10, oFore: 20, rFoot: [-20, 0], oFoot: [35, 0] });

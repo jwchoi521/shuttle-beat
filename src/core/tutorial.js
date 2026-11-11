@@ -18,13 +18,16 @@ const TO_THEM = { highClear: 'long', underClear: 'mid', smash: 'long', push: 'lo
 
 export function createTutorial({ seed = 1 } = {}) {
   let match = null;
-  const done = () => {
-    const ok = new Set(match.shots
-      .filter((s) => s.receiver === 'me' && (s.result === 'perfect' || s.result === 'good'))
-      .map((s) => s.receiveMotion));
-    return TUTORIAL_ORDER.filter((m) => ok.has(m));
+  // 고른 동작: 고른 뒤 한 번 성공할 때까지 그 동작을 연습한다.
+  let chosen = null;
+  let chosenBase = 0;
+  const successes = (motion) => match.shots
+    .filter((s) => s.receiver === 'me' && s.receiveMotion === motion && (s.result === 'perfect' || s.result === 'good')).length;
+  const done = () => TUTORIAL_ORDER.filter((m) => successes(m) > 0);
+  const target = () => {
+    if (chosen && successes(chosen) > chosenBase) chosen = null;
+    return chosen ?? TUTORIAL_ORDER.find((m) => !done().includes(m)) ?? null;
   };
-  const target = () => TUTORIAL_ORDER.find((m) => !done().includes(m)) ?? null;
   const steer = ({ team }) => {
     const t = target() ?? 'highClear';
     return team === 'them' ? TO_ME[t] : TO_THEM[t];
@@ -36,5 +39,11 @@ export function createTutorial({ seed = 1 } = {}) {
     get done() { return done(); },
     get target() { return target(); },
     get finished() { return target() === null; },
+    // 원하는 동작을 바로 연습한다(이미 끝낸 동작도 다시 고를 수 있음).
+    select(motion) {
+      if (!TUTORIAL_ORDER.includes(motion)) return;
+      chosen = motion;
+      chosenBase = successes(motion);
+    },
   };
 }
