@@ -38,12 +38,16 @@ test('하이 클리어·스매시: 1박에 왼발(반대발)이 뒤로, 2박에 
 test('언더 클리어·푸쉬: 1박에 왼발이 오른발 앞으로 교차, 타점에서 오른발이 왼발 앞으로', () => {
   for (const m of M2) for (const side of ['fore', 'back']) { const s0 = S(m, 0, side), s1 = S(m, 1, side), c = C(m, side);
     assert.ok(s1.oAnkle.x > s1.rAnkle.x); assert.ok(s1.oAnkle.x > s0.oAnkle.x + 30); assert.ok(c.rAnkle.x > s1.oAnkle.x + 30); } });
-test('푸쉬: 팔꿈치를 들고 머리 위에서 준비해, 머리보다 조금 위 앞에서 맞히고 대각선 아래로 내려친다(스매시보다 작게)', () => {
-  const s1 = S('push', 1), c = C('push'), f = solveSkeleton(followPose('push')), hc = C('highClear');
+test('푸쉬: 바운스 다음 박에 헤드를 머리 위로 들고, 타격 때 손은 머리 위에서 헤드를 앞 대각선 아래로 내려친다', () => {
+  const s1 = S('push', 1), c = C('push'), f = solveSkeleton(followPose('push')), uc = C('underClear', 'fore');
   assert.ok(s1.rElbow.y > s1.shoulder.y + 30); assert.ok(s1.racketHead.y > s1.head.y + 80);
-  assert.ok(c.rElbow.y > c.shoulder.y + 30);
-  assert.ok(c.racketHead.y > c.head.y + 30); assert.ok(c.racketHead.y - c.head.y < hc.racketHead.y - hc.head.y);
-  assert.ok(c.racketHead.x > c.head.x + 60);
+  // 타점: 손은 머리보다 위, 헤드는 손보다 아래·앞(앞 대각선 아래)
+  assert.ok(c.rHand.y > c.head.y + 20);
+  assert.ok(c.racketTip.y < c.rHand.y - 30); assert.ok(c.racketTip.x > c.rHand.x + 60);
+  assert.ok(Math.abs(c.racketHead.y - c.head.y) <= 60);
+  // 언더 클리어(헤드가 손보다 위로 올려침)와 반대 방향
+  assert.ok(uc.racketTip.y > uc.rHand.y);
+  // 내려친 뒤 더 아래로
   assert.ok(f.racketTip.y < c.racketTip.y - 60); assert.ok(f.racketTip.x > c.rHand.x); });
 test('바운스 박: 살짝 뛰어올랐다가(발이 뜸) 무릎을 굽혀 눌렀다 이어진다', () => {
   for (const m of [...M4, ...M2]) {
