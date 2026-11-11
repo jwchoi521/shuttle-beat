@@ -1,36 +1,51 @@
-// 경기 엔진. 플레이어 판정(resolvePlayer)이 들어올 때만 진행한다.
-// 컴퓨터가 받는 공은 바로 처리해서, 다음 "내가 받을 공"이나 득점이 나올 때까지 미리 만든다.
+// 경기 엔진. 사람(humans)의 판정(resolvePlayer)이 들어올 때만 진행한다.
+// 컴퓨터가 받는 공은 바로 처리해서, 다음 "사람이 받을 공"이나 득점이 나올 때까지 미리 만든다.
+// 모든 공은 만들어질 때 "돌려칠 때의 계획(next: 공 종류·받는 사람·면·결정타)"을 미리 정한다.
+// 그래서 여러 휴대폰이 같은 시드로 같은 판정 순서를 받으면 똑같은 경기가 되고, 다음 공을 미리 알 수 있다.
+// 선수 이름(me/partner/opp1/opp2)과 팀(us/them)은 절대 자리 이름이다. 화면에서는 render/perspective.js가 보는 사람 기준으로 바꾼다.
 import { CONFIG } from '../config.js';
 import { createRng } from './rng.js';
 import { MOTION_BEATS, receiveMotionFor, flightsFrom } from './motions.js';
 
 const TEAM = { me: 'us', partner: 'us', opp1: 'them', opp2: 'them' };
+const SLOTS = { us: ['me', 'partner'], them: ['opp1', 'opp2'] };
 const MOTIONS = ['highClear', 'smash', 'underClear', 'push'];
 
 export function teamOf(id) {
   return TEAM[id];
 }
 
-// 복식에서 우리 편 공을 누가 받을지. 찬스 강제면 나, 파트너는 연속 maxPartnerStreak번까지.
+export function otherTeam(team) {
+  return team === 'us' ? 'them' : 'us';
+}
+
+// 복식에서 사람 한 명 + 컴퓨터 한 명인 팀의 공을 누가 받을지. 찬스 강제면 사람, 컴퓨터는 연속 maxPartnerStreak번까지.
 export function chooseUsReceiver({ rng, partnerStreak, forced, config }) {
   if (forced) return 'me';
   if (partnerStreak >= config.doubles.maxPartnerStreak) return 'me';
   return rng() < config.doubles.playerReceiveProb ? 'me' : 'partner';
 }
 
+const emptyStats = () => Object.fromEntries(MOTIONS.map((m) => [m, { perfect: 0, good: 0, miss: 0 }]));
+
 class Match {
   #rng;
   #rallyHits = 0;
-  #partnerStreak = 0;
+  #runs = { us: { who: null, n: 0 }, them: { who: null, n: 0 } };
   #oppServes = 0;
   #base = 0;
   #nextId = 1;
+  #streak = { us: 0, them: 0 };
+  #chance = { us: false, them: false };
+  #steer;
 
-  constructor({ mode, seed, config }) {
+  constructor({ mode, seed, config, humans, steer }) {
     this.mode = mode;
     this.config = config;
     this.#rng = createRng(seed);
+    this.#steer = steer;
     this.players = mode === 'doubles' ? ['me', 'partner', 'opp1', 'opp2'] : ['me', 'opp1'];
+    this.humans = new Set(humans.filter((h) => this.players.includes(h)));
     this.shots = [];
     this.points = [];
     this.tempoEvents = [];
@@ -38,29 +53,36 @@ class Match {
     this.score = { us: 0, them: 0 };
     this.servingTeam = 'them';
     this.rally = 0;
-    this.streak = 0;
-    this.chance = false;
     this.over = false;
     this.winner = null;
     this.endBeat = null;
-    this.stats = Object.fromEntries(MOTIONS.map((m) => [m, { perfect: 0, good: 0, miss: 0 }]));
+    this.statsBy = Object.fromEntries(this.players.map((p) => [p, emptyStats()]));
   }
+
+  // 혼자 하는 경기(me 기준) 호환용
+  get stats() { return this.statsBy.me; }
+  get streak() { return this.#streak.us; }
+  get chance() { return this.#chance.us; }
+  streakOf(team) { return this.#streak[team]; }
+  chanceOf(team) { return this.#chance[team]; }
 
   start(beat = 0) {
     this.#startRally(beat + this.config.flow.introBeats, beat);
   }
 
-  pendingShot() {
+  // 사람이 받을 차례인 공. id를 주면 그 사람의 공일 때만.
+  pendingShot(id = null) {
     const s = this.shots[this.shots.length - 1];
-    return s && s.receiver === 'me' && s.result === null ? s : null;
+    if (!s || s.result !== null || !this.humans.has(s.receiver)) return null;
+    return id === null || s.receiver === id ? s : null;
   }
 
-  resolvePlayer(result) {
-    const s = this.pendingShot();
+  resolvePlayer(result, id = 'me') {
+    const s = this.pendingShot(id);
     if (!s) return false;
     s.result = result;
-    this.stats[s.receiveMotion][result]++;
-    if (result === 'miss') this.#score('them', s.receiveBeat, 'miss');
+    this.statsBy[s.receiver][s.receiveMotion][result]++;
+    if (result === 'miss') this.#score(otherTeam(teamOf(s.receiver)), s.receiveBeat, 'miss');
     else this.#hit(s);
     return true;
   }
@@ -74,15 +96,15 @@ class Match {
   #startRally(serveBeat, tempoBeat) {
     this.rally++;
     this.#rallyHits = 0;
-    this.streak = 0;
-    this.chance = false;
-    this.#partnerStreak = 0;
+    this.#streak = { us: 0, them: 0 };
+    this.#chance = { us: false, them: false };
+    this.#runs = { us: { who: null, n: 0 }, them: { who: null, n: 0 } };
     const t = this.config.tempo;
     this.#base = Math.min(t.maxBpm, t.startBpm + t.perPointBpm * this.points.length);
     this.tempoEvents.push({ beat: tempoBeat, bpm: this.#base });
     const server = this.#server();
-    const receiver = this.#receiver(teamOf(server) === 'us' ? 'them' : 'us', false);
-    this.#advance(this.#makeShot({ hitter: server, motion: 'serve', hitBeat: serveBeat, flight: 'long', receiver, winner: false }));
+    const receiver = this.#receiver(otherTeam(teamOf(server)), false);
+    this.#advance(this.#makeShot({ hitter: server, motion: 'serve', hitBeat: serveBeat, flight: 'long', receiver, side: null, winner: false }));
   }
 
   #server() {
@@ -92,63 +114,92 @@ class Match {
   }
 
   #receiver(team, forced) {
-    if (this.mode !== 'doubles') return team === 'us' ? 'me' : 'opp1';
-    if (team === 'them') return this.#rng() < 0.5 ? 'opp1' : 'opp2';
-    const r = chooseUsReceiver({ rng: this.#rng, partnerStreak: this.#partnerStreak, forced, config: this.config });
-    this.#partnerStreak = r === 'partner' ? this.#partnerStreak + 1 : 0;
+    if (this.mode !== 'doubles') return SLOTS[team][0];
+    const [a, b] = SLOTS[team];
+    const humans = [a, b].filter((p) => this.humans.has(p));
+    const run = this.#runs[team];
+    let r;
+    if (humans.length === 1) {
+      // 사람 한 명 + 컴퓨터: 사람 쪽으로 기울이고, 컴퓨터는 연속 maxPartnerStreak번까지
+      const human = humans[0];
+      const cpu = human === a ? b : a;
+      const cpuStreak = run.who === cpu ? run.n : 0;
+      r = chooseUsReceiver({ rng: this.#rng, partnerStreak: cpuStreak, forced, config: this.config }) === 'me' ? human : cpu;
+    } else if (humans.length === 2) {
+      // 사람 둘: 반반, 한 사람이 연속 maxPartnerStreak번까지
+      r = this.#rng() < 0.5 ? a : b;
+      if (run.who === r && run.n >= this.config.doubles.maxPartnerStreak) r = r === a ? b : a;
+    } else {
+      r = this.#rng() < 0.5 ? a : b;
+    }
+    this.#runs[team] = { who: r, n: run.who === r ? run.n + 1 : 1 };
     return r;
   }
 
-  #makeShot({ hitter, motion, hitBeat, flight, receiver, winner }) {
+  // 공 s를 받는 사람이 돌려칠 때의 계획. s가 만들어질 때 정하며, 그 사이에 바뀌는 상태가 없어 결과가 같다.
+  #plan(s) {
+    const hitter = s.receiver;
+    const motion = s.receiveMotion;
+    const team = teamOf(hitter);
+    const other = otherTeam(team);
+    const hitNo = this.#rallyHits + 1;
+    const winner = this.humans.has(hitter) && this.#chance[team] && (motion === 'smash' || motion === 'push');
+    const flight = this.#flight(motion, team, hitNo);
+    const forced = this.#chance[other] && motion === 'highClear';
+    const receiver = this.#receiver(other, forced);
     const receiveMotion = receiveMotionFor(flight);
     const side = receiveMotion === 'underClear' ? (this.#rng() < 0.5 ? 'fore' : 'back') : null;
+    return { flight, receiver, side, winner };
+  }
+
+  #makeShot({ hitter, motion, hitBeat, flight, receiver, side, winner }) {
+    const receiveMotion = receiveMotionFor(flight);
     const shot = {
       id: this.#nextId++, rally: this.rally, hitter, team: teamOf(hitter), motion, hitBeat, flight,
-      receiver, receiveMotion, receiveBeat: hitBeat + MOTION_BEATS[receiveMotion], side, winner, result: null,
+      receiver, receiveMotion, receiveBeat: hitBeat + MOTION_BEATS[receiveMotion], side, winner, result: null, next: null,
     };
     this.shots.push(shot);
+    if (!winner) shot.next = this.#plan(shot);
     return shot;
   }
 
-  // 받는 사람이 컴퓨터면 바로 처리한다.
+  // 결정타면 받는 사람이 누구든 못 받는다. 받는 사람이 컴퓨터면 바로 처리한다.
   #advance(shot) {
-    if (shot.receiver === 'me') return;
     if (shot.winner) {
       shot.result = 'whiff';
-      this.#score('us', shot.receiveBeat, 'winner');
+      this.#score(shot.team, shot.receiveBeat, 'winner');
       return;
     }
+    if (this.humans.has(shot.receiver)) return;
     shot.result = 'auto';
     this.#hit(shot);
   }
 
-  // prev를 받은 사람이 성공해서 새 공을 친다.
+  // prev를 받은 사람이 성공해서, 미리 정한 계획대로 새 공을 친다.
   #hit(prev) {
     const hitter = prev.receiver;
-    const motion = prev.receiveMotion;
     const hitBeat = prev.receiveBeat;
     const team = teamOf(hitter);
     const t = this.config.tempo;
     this.#rallyHits++;
     this.tempoEvents.push({ beat: hitBeat + 1, bpm: Math.min(t.maxBpm, this.#base + t.perHitBpm * this.#rallyHits) });
-    const winner = hitter === 'me' && this.chance && (motion === 'smash' || motion === 'push');
-    if (hitter === 'me') {
-      this.streak++;
-      if (this.streak >= this.config.rally.chanceStreak && !this.chance) {
-        this.chance = true;
-        this.chanceEvents.push({ beat: hitBeat + 1 });
+    if (this.humans.has(hitter)) {
+      this.#streak[team]++;
+      if (this.#streak[team] >= this.config.rally.chanceStreak && !this.#chance[team]) {
+        this.#chance[team] = true;
+        this.chanceEvents.push({ beat: hitBeat + 1, team });
       }
     }
-    const flight = this.#flight(motion, team);
-    const forced = this.chance && team === 'them' && motion === 'highClear';
-    const receiver = this.#receiver(team === 'us' ? 'them' : 'us', forced);
-    this.#advance(this.#makeShot({ hitter, motion, hitBeat, flight, receiver, winner }));
+    const { flight, receiver, side, winner } = prev.next;
+    this.#advance(this.#makeShot({ hitter, motion: prev.receiveMotion, hitBeat, flight, receiver, side, winner }));
   }
 
-  #flight(motion, team) {
+  #flight(motion, team, hitNo) {
     if (motion !== 'highClear') return flightsFrom(motion)[0];
-    if (this.#rallyHits <= this.config.shots.warmupHits) return 'long';
-    if (this.chance && team === 'them') return this.#rng() < 0.5 ? 'mid' : 'short';
+    const steered = this.#steer?.({ team, motion, hitNo });
+    if (steered) return steered;
+    if (hitNo <= this.config.shots.warmupHits) return 'long';
+    if (this.#chance[otherTeam(team)]) return this.#rng() < 0.5 ? 'mid' : 'short';
     const r = this.#rng();
     const mix = this.config.shots.mix;
     if (r < mix.long) return 'long';
@@ -160,8 +211,8 @@ class Match {
     this.points.push({ team, beat, reason });
     this.score[team]++;
     this.servingTeam = team;
-    this.streak = 0;
-    this.chance = false;
+    this.#streak = { us: 0, them: 0 };
+    this.#chance = { us: false, them: false };
     if (this.score[team] >= this.config.match.targetPoints) {
       this.over = true;
       this.winner = team;
@@ -174,6 +225,6 @@ class Match {
   }
 }
 
-export function createMatch({ mode = 'singles', seed = 1, config = CONFIG } = {}) {
-  return new Match({ mode, seed, config });
+export function createMatch({ mode = 'singles', seed = 1, config = CONFIG, humans = ['me'], steer = null } = {}) {
+  return new Match({ mode, seed, config, humans, steer });
 }
