@@ -29,16 +29,16 @@ test('랠리 처음 두 타구는 길게', () => { const m = createMatch({ seed:
   for (let r = 1; r <= m.shots.at(-1).rally; r++) assert.ok(m.shots.filter(s => s.rally === r && s.motion !== 'serve').slice(0, 2).every(s => s.flight === 'long')); });
 test('비행 박 수와 팀 교대', () => { const m = createMatch({ seed: 5 }); m.start(0); play(m, s => (s.id % 4 === 0 ? 'miss' : 'perfect'));
   for (const s of m.shots) { assert.equal(s.receiveBeat - s.hitBeat, MOTION_BEATS[s.receiveMotion]); assert.notEqual(teamOf(s.receiver), s.team); } });
-test('템포: 타격 1박 뒤 +1.5, 최대 160', () => { const m = createMatch({ seed: 3 }); m.start(0); play(m, () => 'perfect');
-  assert.deepEqual(m.tempoEvents.slice(0, 2), [{ beat: 0, bpm: 90 }, { beat: 13, bpm: 91.5 }]);
+test('템포: 타격 1박 뒤 +2, 최대 180', () => { const m = createMatch({ seed: 3 }); m.start(0); play(m, () => 'perfect');
+  assert.deepEqual(m.tempoEvents.slice(0, 2), [{ beat: 0, bpm: 90 }, { beat: 13, bpm: 92 }]);
   const cfg = { ...CONFIG, tempo: { ...CONFIG.tempo, perHitBpm: 10 } }; const f = createMatch({ seed: 3, config: cfg }); f.start(0); play(f, () => 'perfect');
-  assert.ok(f.tempoEvents.every(e => e.bpm <= 160)); assert.ok(f.tempoEvents.some(e => e.bpm === 160)); });
+  assert.ok(f.tempoEvents.every(e => e.bpm <= 180)); assert.ok(f.tempoEvents.some(e => e.bpm === 180)); });
 test('점수가 날수록 타격마다 빨라지는 폭이 커진다', () => {
   const m = createMatch({ seed: 6 }); m.start(0);
   play(m, (s) => (s.rally <= 2 ? 'miss' : 'perfect'));
   const i = m.tempoEvents.findIndex((e) => e.bpm === 100);
   assert.ok(i > 0);
-  assert.ok(Math.abs(m.tempoEvents[i + 1].bpm - 102.3) < 1e-9, String(m.tempoEvents[i + 1].bpm));
+  assert.ok(Math.abs(m.tempoEvents[i + 1].bpm - 102.8) < 1e-9, String(m.tempoEvents[i + 1].bpm));
 });
 test('같은 시드는 같은 경기', () => { const run = () => { const m = createMatch({ seed: 9 }); m.start(0); play(m, s => (s.id % 6 === 0 ? 'miss' : 'perfect')); return m.shots; };
   assert.deepEqual(run(), run()); });
@@ -118,4 +118,8 @@ test('언더 클리어를 좋아로 받으면 짧게 떠서 상대가 다시 스
     assert.equal(again.receiveMotion, 'underClear');
     assert.deepEqual(m.score, before);
   }
+});
+
+test('최고 템포에서도 판정 구간(반 박)이 좋아 범위보다 넓다', () => {
+  assert.ok((CONFIG.judge.nearBeats * 60000) / CONFIG.tempo.maxBpm > CONFIG.judge.goodMs + 20);
 });
