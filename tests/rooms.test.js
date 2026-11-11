@@ -25,6 +25,12 @@ test('방 만들기와 참가: 단식은 me·opp1, 복식은 팀이 번갈아 �
   assert.ok(rooms.join({ clientId: 'i', code: s.code, name: '자' }).error);
 });
 
+test('방 코드를 정해서 만들 수 있다(Durable Object는 방 이름이 정해져 있음)', () => {
+  const { rooms } = setup();
+  assert.equal(rooms.create({ clientId: 'a', name: '가', mode: 'singles', code: 'QWER' }).code, 'QWER');
+  assert.equal(rooms.join({ clientId: 'b', code: 'qwer', name: '나' }).slot, 'opp1');
+});
+
 test('경기 시작은 방장만, 모두 준비(튜토리얼 끝 또는 건너뛰기)했을 때', () => {
   const { rooms, last, now } = setup();
   const { code } = rooms.create({ clientId: 'a', name: '가', mode: 'singles' });

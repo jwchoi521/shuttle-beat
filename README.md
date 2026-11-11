@@ -14,7 +14,7 @@ npm install
 npm run dev
 ```
 
-- 컴퓨터에서는 `http://localhost:3000`을 엽니다. 개발 서버 하나가 화면과 실시간 방을 모두 제공합니다.
+- 컴퓨터에서는 `http://localhost:8787`을 엽니다. 화면을 빌드한 뒤 Cloudflare 로컬 환경(wrangler dev)이 화면과 실시간 방을 함께 제공합니다.
 - 휴대폰은 컴퓨터와 같은 Wi-Fi에 연결한 뒤, 실행 창에 나오는 `Network:` 주소로 접속합니다.
 - 가로로 들고 하는 것이 가장 크게 보입니다.
 
@@ -25,7 +25,14 @@ npm test
 npm run build
 ```
 
-배포판은 `npm run build` 뒤 `npm start`로 실행합니다(`PORT` 환경변수 사용). 친구와 함께 하려면 Node.js와 WebSocket을 지원하는 곳에 올려야 하며, Render용 설정이 `render.yaml`에 있습니다.
+배포는 Cloudflare Workers로 합니다. 화면 파일과 실시간 방 서버가 하나의 Worker로 올라가고, 방 하나는 Durable Object 하나가 맡습니다. 서버가 잠들지 않고, 사용자와 가까운 곳에서 실행됩니다.
+
+```sh
+npx wrangler login   # 처음 한 번
+npm run deploy
+```
+
+설정은 `wrangler.toml`에 있습니다. 방은 메모리에만 있으므로, 모두 나가면 사라집니다.
 
 ## 친구와 함께
 
@@ -107,7 +114,8 @@ src/config.js        모든 조정값
 src/core/            박자·경기 규칙(템포 맵, 동작 정의, 경기 엔진, 판정, 설정, 결과 요약)
 src/game/            탭 판정 연결과 경기 진행(session.js: 혼자·튜토리얼·온라인)
 src/net/             서버 연결과 시계 맞추기
-server/              Express + Socket.IO 서버(rooms.js: 방·대기실·판정 중계)
+server/rooms.js      방·대기실·판정 중계 로직(순수 코드)
+worker/index.js      Cloudflare Worker(화면 파일 제공) + Room Durable Object(방 하나, WebSocket)
 src/audio/           음악 패턴, 효과음 이벤트, 예약기, 합성기, 오디오 엔진
 src/render/          뼈대·자세, 배치·움직임, 셔틀 궤적, 코트·캐릭터·HUD 그리기
 src/screens/         타이틀·준비·보정·일시정지·결과 화면

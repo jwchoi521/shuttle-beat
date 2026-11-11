@@ -141,7 +141,6 @@ async function ensureNet() {
     const { connectNet } = await import('./net/net.js');
     state.net = connectNet();
     state.net.on('start', startOnlineMatch);
-    state.net.syncClock(6);
   }
   return state.net;
 }
@@ -175,6 +174,7 @@ function enterRoom(r) {
   if (!r || r.error) return r?.error ?? '서버에 연결하지 못했어요';
   state.room = { code: r.code, slot: r.slot };
   history.replaceState(null, '', `?room=${r.code}`);
+  state.net.syncClock(6);
   // 들어오자마자 튜토리얼. 다 하거나 건너뛰면 준비 완료.
   playTutorial(() => { state.net.ready(true); goLobby(); }, { allowPause: false });
   return null;

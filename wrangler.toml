@@ -1,0 +1,18 @@
+# Cloudflare Workers 배포 설정: 화면 파일(dist) + 방마다 Durable Object 하나
+name = "shuttle-beat"
+main = "worker/index.js"
+compatibility_date = "2025-10-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/ws", "/health"]
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

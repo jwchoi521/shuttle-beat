@@ -30,9 +30,9 @@ export function createRooms({ now = () => Date.now(), random = Math.random, emit
   });
   const broadcast = (room) => emit(room.code, 'room:state', state(room));
 
-  function create({ clientId, name, mode }) {
+  function create({ clientId, name, mode, code: fixed = null }) {
     leave(clientId);
-    const code = newCode();
+    const code = fixed ? String(fixed).toUpperCase() : newCode();
     const room = { code, mode: mode === 'doubles' ? 'doubles' : 'singles', phase: 'lobby', hostId: clientId, members: new Map(), game: null };
     room.members.set(clientId, { slot: 'me', name: cleanName(name, 'me'), ready: false, connected: true });
     rooms.set(code, room);
