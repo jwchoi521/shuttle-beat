@@ -137,21 +137,26 @@ function tempoByRally(m) {
   });
 }
 
-test('사람끼리: 타격마다 빨라지는 폭은 점수와 상관없이 같고, 최고 템포 상한은 점수가 날수록 조금씩 오른다', () => {
+test('사람끼리: 타격마다 빨라지는 폭은 점수마다 커지다가 최대 4BPM에서 멈추고, 최고 템포 상한은 점수가 날수록 조금씩 오른다', () => {
   const t = { ...CONFIG.tempo, maxBpm: 110 };
   const config = { ...CONFIG, tempo: t };
   let raised = false;
+  let capped = false;
   for (let seed = 1; seed <= 4; seed++) {
     const m = createMatch({ seed, humans: ['me', 'opp1'], config }); m.start(0);
     playAll(m, (s) => (s.power ? 'good' : 'perfect'));
     for (const { points, bpms } of tempoByRally(m)) {
       const cap = t.maxBpm + t.versus.maxBpmPerPoint * points;
       assert.ok(bpms.every((b) => b <= cap), `cap ${cap}: ${bpms}`);
-      for (let i = 1; i < bpms.length; i++) if (bpms[i] < cap) assert.equal(bpms[i] - bpms[i - 1], t.perHitBpm);
+      const step = Math.min(t.versus.maxPerHitBpm, t.perHitBpm + t.perHitPerPointBpm * points);
+      for (let i = 1; i < bpms.length; i++) if (bpms[i] < cap) assert.ok(Math.abs(bpms[i] - bpms[i - 1] - step) < 1e-9, `points ${points}: ${bpms}`);
+      if (points >= 6) capped = true;
       if (bpms.some((b) => b > t.maxBpm)) raised = true;
     }
   }
   assert.ok(raised);
+  assert.ok(capped); // 6점부터는 2 + 0.4 × 6 = 4.4지만 4로 제한되는 랠리까지 확인
+  assert.equal(t.versus.maxPerHitBpm, 4);
 });
 
 test('컴퓨터 상대: 점수가 날수록 타격마다 빨라지는 폭이 커지고, 상한은 그대로', () => {
