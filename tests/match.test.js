@@ -120,8 +120,10 @@ test('언더 클리어를 좋아로 받으면 짧게 떠서 상대가 다시 스
   }
 });
 
-test('최고 템포에서도 판정 구간(반 박)이 좋아 범위보다 넓다', () => {
-  assert.ok((CONFIG.judge.nearBeats * 60000) / CONFIG.tempo.maxBpm > CONFIG.judge.goodMs + 20);
+test('최고 템포에서도 판정 구간(반 박)이 좋아 범위보다 넓다(사람끼리 경기의 마지막 점수 상한 포함)', () => {
+  const lastPoint = 2 * (CONFIG.match.targetPoints - 1);
+  const top = CONFIG.tempo.maxBpm + CONFIG.tempo.versus.maxBpmPerPoint * lastPoint;
+  assert.ok((CONFIG.judge.nearBeats * 60000) / top > CONFIG.judge.goodMs + 20);
 });
 
 test('찬스까지 세는 연속 기록은 완벽만 센다(좋아는 세지 않지만 기록을 없애지도 않음)', () => {

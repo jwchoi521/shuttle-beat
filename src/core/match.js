@@ -35,6 +35,7 @@ class Match {
   #oppServes = 0;
   #base = 0;
   #perHit = 0;
+  #maxBpm = 0;
   #nextId = 1;
   #streak = { us: 0, them: 0 };
   #chance = { us: false, them: false };
@@ -112,8 +113,12 @@ class Match {
     this.#chance = { us: false, them: false };
     this.#runs = { us: { who: null, n: 0 }, them: { who: null, n: 0 } };
     const t = this.config.tempo;
-    this.#base = Math.min(t.maxBpm, t.startBpm + t.perPointBpm * this.points.length);
-    this.#perHit = t.perHitBpm + (t.perHitPerPointBpm ?? 0) * this.points.length;
+    const points = this.points.length;
+    // 사람끼리 경기는 versus 규칙: 타격마다 빨라지는 폭은 그대로, 최고 템포가 점수마다 조금씩 오른다.
+    const versus = this.humans.size > 1 ? t.versus : null;
+    this.#maxBpm = t.maxBpm + (versus?.maxBpmPerPoint ?? 0) * points;
+    this.#base = Math.min(this.#maxBpm, t.startBpm + t.perPointBpm * points);
+    this.#perHit = t.perHitBpm + ((versus ? versus.perHitPerPointBpm : t.perHitPerPointBpm) ?? 0) * points;
     this.tempoEvents.push({ beat: tempoBeat, bpm: this.#base });
     const server = this.#server();
     const receiver = this.#receiver(otherTeam(teamOf(server)), false);
@@ -196,9 +201,8 @@ class Match {
     const hitter = prev.receiver;
     const hitBeat = prev.receiveBeat;
     const team = teamOf(hitter);
-    const t = this.config.tempo;
     this.#rallyHits++;
-    this.tempoEvents.push({ beat: hitBeat + 1, bpm: Math.min(t.maxBpm, this.#base + this.#perHit * this.#rallyHits) });
+    this.tempoEvents.push({ beat: hitBeat + 1, bpm: Math.min(this.#maxBpm, this.#base + this.#perHit * this.#rallyHits) });
     // 찬스까지의 연속 기록은 사람의 '완벽'만 센다('좋아'는 세지 않지만 기록을 없애지도 않음).
     if (this.humans.has(hitter) && prev.result === 'perfect') {
       this.#streak[team]++;

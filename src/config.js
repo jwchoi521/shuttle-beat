@@ -2,7 +2,8 @@
 export const CONFIG = {
   judge: { perfectMs: 55, goodMs: 130, nearBeats: 0.5 },
   // 타격마다 perHitBpm + perHitPerPointBpm × (지금까지 난 총 점수)만큼, 랠리가 바뀔 때 기준은 perPointBpm × 총 점수만큼 빨라진다.
-  tempo: { startBpm: 90, perHitBpm: 2, perHitPerPointBpm: 0.4, perPointBpm: 5, maxBpm: 180 },
+  // 사람끼리(versus): 타격마다 빨라지는 폭은 점수와 상관없이 perHitBpm, 대신 최고 템포가 점수마다 maxBpmPerPoint씩 오른다.
+  tempo: { startBpm: 90, perHitBpm: 2, perHitPerPointBpm: 0.4, perPointBpm: 5, maxBpm: 180, versus: { perHitPerPointBpm: 0, maxBpmPerPoint: 2 } },
   shots: { warmupHits: 2, mix: { long: 0.65, mid: 0.2, short: 0.15 } },
   // chanceStreak: 찬스까지 연속 성공 수. pressureOnGood: 스매시·푸쉬를 언더 클리어 '좋아'로 받으면 짧게 떠서 다시 공격받음.
   rally: { chanceStreak: 6, pressureOnGood: true },
