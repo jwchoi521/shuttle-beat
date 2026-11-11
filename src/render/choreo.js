@@ -60,11 +60,11 @@ export function actorState(playerId, beat, match, { swingBeats = new Map() } = {
     let swingBeat = null;
     if (playerId !== 'me') swingBeat = MOTION_BEATS[cur.receiveMotion];
     else if (swingBeats.has(cur.id)) swingBeat = swingBeats.get(cur.id) - cur.hitBeat;
-    return { x, facing, motion: cur.receiveMotion, motionBeat: beat - cur.hitBeat, side: cur.side, swingBeat, shot: cur };
+    return { x, facing, motion: cur.receiveMotion, motionBeat: beat - cur.hitBeat, swingBeat, shot: cur };
   }
   const serve = match.shots.find((s) => s.motion === 'serve' && s.hitter === playerId && beat >= s.hitBeat - 2 && beat < s.hitBeat + 1);
-  if (serve) return { x, facing, motion: 'serve', motionBeat: beat - serve.hitBeat, side: null, swingBeat: 0, shot: null };
-  return { x, facing, motion: 'idle', motionBeat: 0, side: null, swingBeat: null, shot: null };
+  if (serve) return { x, facing, motion: 'serve', motionBeat: beat - serve.hitBeat, swingBeat: 0, shot: null };
+  return { x, facing, motion: 'idle', motionBeat: 0, swingBeat: null, shot: null };
 }
 
 const READY_HEAD = solveSkeleton(READY).racketHead;
@@ -75,7 +75,7 @@ export function contactAt(match, playerId, beat) {
   const x = xAt(match, playerId, beat);
   let local = READY_HEAD;
   for (const s of match.shots) {
-    if (s.receiver === playerId && s.receiveBeat === beat) { local = contactPoint(s.receiveMotion, s.side); break; }
+    if (s.receiver === playerId && s.receiveBeat === beat) { local = contactPoint(s.receiveMotion); break; }
     if (s.motion === 'serve' && s.hitter === playerId && s.hitBeat === beat) { local = contactPoint('serve'); break; }
   }
   return toScreen(local, x, facing);

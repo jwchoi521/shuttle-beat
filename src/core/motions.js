@@ -49,7 +49,6 @@ export function stepLabels(motion, handedness) {
   }
 }
 
-export function bannerText(motion, side) {
-  if (motion === 'underClear' && side) return `${MOTION_NAMES.underClear} (${side === 'back' ? '백핸드' : '포핸드'})!`;
+export function bannerText(motion) {
   return `${MOTION_NAMES[motion]}!`;
 }

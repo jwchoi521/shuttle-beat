@@ -1,6 +1,6 @@
 // 경기 엔진. 사람(humans)의 판정(resolvePlayer)이 들어올 때만 진행한다.
 // 컴퓨터가 받는 공은 바로 처리해서, 다음 "사람이 받을 공"이나 득점이 나올 때까지 미리 만든다.
-// 모든 공은 만들어질 때 "돌려칠 때의 계획(next: 공 종류·받는 사람·면·결정타)"을 미리 정한다.
+// 모든 공은 만들어질 때 "돌려칠 때의 계획(next: 공 종류·받는 사람·결정타)"을 미리 정한다.
 // 그래서 여러 휴대폰이 같은 시드로 같은 판정 순서를 받으면 똑같은 경기가 되고, 다음 공을 미리 알 수 있다.
 // 선수 이름(me/partner/opp1/opp2)과 팀(us/them)은 절대 자리 이름이다. 화면에서는 render/perspective.js가 보는 사람 기준으로 바꾼다.
 import { CONFIG } from '../config.js';
@@ -106,7 +106,7 @@ class Match {
     this.tempoEvents.push({ beat: tempoBeat, bpm: this.#base });
     const server = this.#server();
     const receiver = this.#receiver(otherTeam(teamOf(server)), false);
-    this.#advance(this.#makeShot({ hitter: server, motion: 'serve', hitBeat: serveBeat, flight: 'long', receiver, side: null, winner: false }));
+    this.#advance(this.#makeShot({ hitter: server, motion: 'serve', hitBeat: serveBeat, flight: 'long', receiver, winner: false }));
   }
 
   #server() {
@@ -149,16 +149,14 @@ class Match {
     const flight = this.#flight(motion, team, hitNo);
     const forced = this.#chance[other] && motion === 'highClear';
     const receiver = this.#receiver(other, forced);
-    const receiveMotion = receiveMotionFor(flight);
-    const side = receiveMotion === 'underClear' ? (this.#rng() < 0.5 ? 'fore' : 'back') : null;
-    return { flight, receiver, side, winner };
+    return { flight, receiver, winner };
   }
 
-  #makeShot({ hitter, motion, hitBeat, flight, receiver, side, winner }) {
+  #makeShot({ hitter, motion, hitBeat, flight, receiver, winner }) {
     const receiveMotion = receiveMotionFor(flight);
     const shot = {
       id: this.#nextId++, rally: this.rally, hitter, team: teamOf(hitter), motion, hitBeat, flight,
-      receiver, receiveMotion, receiveBeat: hitBeat + MOTION_BEATS[receiveMotion], side, winner, result: null, next: null,
+      receiver, receiveMotion, receiveBeat: hitBeat + MOTION_BEATS[receiveMotion], winner, result: null, next: null,
     };
     this.shots.push(shot);
     if (!winner) shot.next = this.#plan(shot);
@@ -192,8 +190,8 @@ class Match {
         this.chanceEvents.push({ beat: hitBeat + 1, team });
       }
     }
-    const { flight, receiver, side, winner } = prev.next;
-    this.#advance(this.#makeShot({ hitter, motion: prev.receiveMotion, hitBeat, flight, receiver, side, winner }));
+    const { flight, receiver, winner } = prev.next;
+    this.#advance(this.#makeShot({ hitter, motion: prev.receiveMotion, hitBeat, flight, receiver, winner }));
   }
 
   #flight(motion, team, hitNo) {

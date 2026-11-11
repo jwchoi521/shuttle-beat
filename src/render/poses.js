@@ -33,21 +33,10 @@ const SM_FOLLOW = P({ hipX: -70, hipY: 122, torso: 70, rUpper: -50, rFore: -70, 
 const FWD1 = { rFoot: [25, 0], oFoot: [85, 0] };
 const FWD_HIT = { rFoot: [165, 0], oFoot: [70, 0] };
 
-// 언더 클리어: 1박 반대발 + 팔 앞으로(헤드 아래), hit은 라켓발 런지 + 위로 던지듯.
-const UC1 = {
-  fore: P({ hipX: 30, hipY: 118, torso: 70, rUpper: -15, rFore: -20, racket: -110, oUpper: -100, oFore: -120, ...FWD1 }),
-  // 백핸드: 팔꿈치가 먼저 나가고 손목·라켓이 아래로 처진 모양
-  back: P({ hipX: 30, hipY: 118, torso: 70, rUpper: 35, rFore: -55, racket: -95, oUpper: -100, oFore: -120, ...FWD1 }),
-};
-const UC_HIT = {
-  // 타점은 앞쪽 낮은 곳(받아 올려 치는 순간). 라켓이 위로 올라가는 건 팔로스루에서.
-  fore: P({ hipX: 75, hipY: 105, torso: 65, rUpper: -10, rFore: 5, racket: 20, oUpper: -150, oFore: -160, ...FWD_HIT }),
-  back: P({ hipX: 75, hipY: 105, torso: 65, rUpper: 5, rFore: 15, racket: 25, oUpper: -150, oFore: -160, ...FWD_HIT }),
-};
-const UC_FOLLOW = {
-  fore: P({ hipX: 70, hipY: 110, torso: 72, rUpper: 30, rFore: 70, racket: 110, oUpper: -140, oFore: -150, rFoot: [155, 0], oFoot: [70, 0] }),
-  back: P({ hipX: 70, hipY: 110, torso: 72, rUpper: 40, rFore: 80, racket: 115, oUpper: -140, oFore: -150, rFoot: [155, 0], oFoot: [70, 0] }),
-};
+// 언더 클리어: 1박 반대발 + 팔 앞으로(헤드 아래), hit은 라켓발 런지 + 앞쪽 낮은 타점에서 위로 던지듯.
+const UC1 = P({ hipX: 30, hipY: 118, torso: 70, rUpper: -15, rFore: -20, racket: -110, oUpper: -100, oFore: -120, ...FWD1 });
+const UC_HIT = P({ hipX: 75, hipY: 105, torso: 65, rUpper: -10, rFore: 5, racket: 20, oUpper: -150, oFore: -160, ...FWD_HIT });
+const UC_FOLLOW = P({ hipX: 70, hipY: 110, torso: 72, rUpper: 30, rFore: 70, racket: 110, oUpper: -140, oFore: -150, rFoot: [155, 0], oFoot: [70, 0] });
 
 // 푸쉬: 스매시를 작게 한 모양(점프 없음). 손목을 꺾지 않고 팔 전체를 어깨 축으로 내린다.
 // 1박: 왼발 교차 + 팔과 라켓을 수직 위로 세운다.
@@ -62,8 +51,6 @@ const SERVE_PREP = P({ hipY: 136, torso: 85, rUpper: -120, rFore: -100, racket: 
 const SERVE_HIT = P({ hipY: 136, torso: 80, rUpper: -50, rFore: -10, racket: 20, oUpper: -60, oFore: -40, rFoot: [-10, 0], oFoot: [40, 0] });
 const SERVE_FOLLOW = P({ hipY: 136, torso: 85, rUpper: 30, rFore: 70, racket: 100, oUpper: -60, oFore: -40, rFoot: [0, 0], oFoot: [40, 0] });
 
-const sided = (v, side) => (v.fore ? v[side === 'back' ? 'back' : 'fore'] : v);
-
 const AUTO = {
   highClear: [BOUNCE, HC1, HC2, HC3],
   smash: [BOUNCE, HC1, HC2, SM3],
@@ -73,16 +60,16 @@ const AUTO = {
 const CONTACT = { highClear: HC_HIT, smash: SM_HIT, underClear: UC_HIT, push: PU_HIT, serve: SERVE_HIT };
 const FOLLOW = { highClear: HC_FOLLOW, smash: SM_FOLLOW, underClear: UC_FOLLOW, push: PU_FOLLOW, serve: SERVE_FOLLOW };
 
-export function keyframesFor(motion, side = null) {
-  return AUTO[motion].map((p, beat) => ({ beat, pose: sided(p, side) }));
+export function keyframesFor(motion) {
+  return AUTO[motion].map((p, beat) => ({ beat, pose: p }));
 }
 
-export function contactPose(motion, side = null) {
-  return sided(CONTACT[motion], side);
+export function contactPose(motion) {
+  return CONTACT[motion];
 }
 
-export function followPose(motion, side = null) {
-  return sided(FOLLOW[motion], side);
+export function followPose(motion) {
+  return FOLLOW[motion];
 }
 
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -100,12 +87,12 @@ function mix(a, b, t) {
 // 푸쉬는 내려친 팔로스루 자세에서 잠깐 머물러 아래로 내려친 느낌을 남긴다.
 const SWING_BEATS = 0.1;
 const FOLLOW_TIMING = { default: { to: 0.5, hold: 0.5 }, push: { to: 0.45, hold: 0.75 } };
-function afterSwing(motion, side, t, pre = null) {
-  const contact = contactPose(motion, side);
+function afterSwing(motion, t, pre = null) {
+  const contact = contactPose(motion);
   if (pre && t < SWING_BEATS - 1e-9) return mix(pre, contact, t / SWING_BEATS);
   const u = pre ? t - SWING_BEATS : t;
   const { to, hold } = FOLLOW_TIMING[motion] ?? FOLLOW_TIMING.default;
-  const follow = followPose(motion, side);
+  const follow = followPose(motion);
   if (u < to) return mix(contact, follow, u / to);
   if (u < hold) return follow;
   if (u < 1) return mix(follow, READY, (u - hold) / (1 - hold));
@@ -133,26 +120,26 @@ export function poseAt(motion, motionBeat, opts = {}) {
   return MOTION_BEATS[motion] && !swung ? withBounce(pose, motionBeat) : pose;
 }
 
-function basePoseAt(motion, motionBeat, { side = null, swingBeat = null } = {}) {
+function basePoseAt(motion, motionBeat, { swingBeat = null } = {}) {
   if (motion === 'idle') return READY;
   if (motion === 'serve') {
     if (motionBeat < -2) return READY;
     if (motionBeat < -1) return mix(READY, SERVE_PREP, motionBeat + 2);
     if (motionBeat < 0) return mix(SERVE_PREP, SERVE_HIT, motionBeat + 1);
-    return afterSwing('serve', null, motionBeat);
+    return afterSwing('serve', motionBeat);
   }
   if (motionBeat < 0) return READY;
   if (swingBeat !== null && motionBeat >= swingBeat) {
-    const pre = basePoseAt(motion, swingBeat, { side, swingBeat: null });
-    return afterSwing(motion, side, motionBeat - swingBeat, pre);
+    const pre = basePoseAt(motion, swingBeat, { swingBeat: null });
+    return afterSwing(motion, motionBeat - swingBeat, pre);
   }
-  const frames = keyframesFor(motion, side);
+  const frames = keyframesFor(motion);
   const last = MOTION_BEATS[motion] - 1;
   if (motionBeat >= last) return frames[last].pose;
   const i = Math.floor(motionBeat);
   return mix(frames[i].pose, frames[i + 1].pose, motionBeat - i);
 }
 
-export function contactPoint(motion, side = null) {
-  return solveSkeleton(contactPose(motion, side)).racketHead;
+export function contactPoint(motion) {
+  return solveSkeleton(contactPose(motion)).racketHead;
 }

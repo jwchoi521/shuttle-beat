@@ -88,7 +88,7 @@ export function createRenderer(canvas) {
       for (const id of DRAW_ORDER) {
         if (!match.players.includes(id)) continue;
         const st = actorState(id, beat, match, { swingBeats });
-        const pose = poseAt(st.motion, st.motionBeat, { side: st.side, swingBeat: st.swingBeat });
+        const pose = poseAt(st.motion, st.motionBeat, { swingBeat: st.swingBeat });
         let footFlash = null;
         if (id === 'me' && st.shot) {
           for (const f of footSteps(st.motion)) if (st.motionBeat >= f.beat && st.motionBeat < f.beat + 0.5) footFlash = { foot: f.foot, age: st.motionBeat - f.beat };

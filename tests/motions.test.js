@@ -16,4 +16,4 @@ test('왼손잡이는 발이 바뀐다', () => {
   assert.deepEqual(stepLabels('push', 'left'), ['바운스', '오른발·라켓 들기', 'HIT']);
   assert.equal(footName('racket', 'left'), '왼발'); assert.equal(footSide('other', 'right'), 'left'); });
 test('발 딛는 박', () => { for (const m of ['highClear', 'smash', 'underClear', 'push']) assert.deepEqual(footSteps(m), [{ beat: 1, foot: 'other' }, { beat: 2, foot: 'racket' }]); });
-test('배너', () => { assert.equal(bannerText('underClear', 'back'), '언더 클리어 (백핸드)!'); assert.equal(bannerText('underClear', 'fore'), '언더 클리어 (포핸드)!'); assert.equal(bannerText('smash', null), '스매시!'); });
+test('배너: 언더 클리어도 포핸드·백핸드 구분 없이 동작 이름만', () => { assert.equal(bannerText('underClear'), '언더 클리어!'); assert.equal(bannerText('smash'), '스매시!'); assert.equal(bannerText('highClear'), '하이 클리어!'); });

@@ -6,11 +6,10 @@ import { stepLabels } from '../core/motions.js';
 import { INK } from './court.js';
 
 const ROWS = [
-  { motion: 'highClear', side: null, title: '하이 클리어' },
-  { motion: 'smash', side: null, title: '스매시' },
-  { motion: 'underClear', side: 'fore', title: '언더 클리어(포)' },
-  { motion: 'underClear', side: 'back', title: '언더 클리어(백)' },
-  { motion: 'push', side: null, title: '푸쉬' },
+  { motion: 'highClear', title: '하이 클리어' },
+  { motion: 'smash', title: '스매시' },
+  { motion: 'underClear', title: '언더 클리어' },
+  { motion: 'push', title: '푸쉬' },
 ];
 
 export function drawPoseSheet(ctx, handedness) {
@@ -28,7 +27,7 @@ export function drawPoseSheet(ctx, handedness) {
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(0, base); ctx.lineTo(STAGE.w, base); ctx.stroke();
     const labels = stepLabels(row.motion, handedness);
-    const poses = [...keyframesFor(row.motion, row.side).map((k) => k.pose), contactPose(row.motion, row.side)];
+    const poses = [...keyframesFor(row.motion).map((k) => k.pose), contactPose(row.motion)];
     poses.forEach((pose, c) => {
       const cx = left + c * colW;
       ctx.save();

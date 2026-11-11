@@ -31,8 +31,9 @@ test('모든 공은 돌려칠 때의 계획(next)을 미리 갖고, 실제 다�
   playAll(m, (s) => (s.id % 7 === 0 ? 'miss' : 'good'));
   for (let i = 0; i < m.shots.length - 1; i++) {
     const s = m.shots[i], n = m.shots[i + 1];
+    if (s.winner) { assert.equal(s.next, null); continue; } // 결정타는 상대가 못 받으니 돌려칠 계획이 없다
     assert.ok(s.next && s.next.flight && s.next.receiver);
-    if (n.rally === s.rally) assert.deepEqual([n.flight, n.receiver, n.side, n.winner], [s.next.flight, s.next.receiver, s.next.side, s.next.winner]);
+    if (n.rally === s.rally) assert.deepEqual([n.flight, n.receiver, n.winner], [s.next.flight, s.next.receiver, s.next.winner]);
   }
 });
 
@@ -64,6 +65,12 @@ test('사람 넷 복식: 한 랠리 안에서 같은 팀 한 사람이 연속 3�
       }
     }
   }
+});
+
+test('공에는 포핸드·백핸드 구분이 없다', () => {
+  const m = createMatch({ seed: 3, mode: 'doubles', humans: ['me', 'opp1'] }); m.start(0);
+  playAll(m, (s) => (s.id % 7 === 0 ? 'miss' : 'good'));
+  assert.ok(m.shots.every((s) => !('side' in s) && !('side' in (s.next ?? {}))));
 });
 
 test('실패는 받는 사람 상대 팀 득점, 기록은 사람마다', () => {
