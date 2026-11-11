@@ -34,6 +34,7 @@ class Match {
   #runs = { us: { who: null, n: 0 }, them: { who: null, n: 0 } };
   #oppServes = 0;
   #base = 0;
+  #perHit = 0;
   #nextId = 1;
   #streak = { us: 0, them: 0 };
   #chance = { us: false, them: false };
@@ -101,6 +102,7 @@ class Match {
     this.#runs = { us: { who: null, n: 0 }, them: { who: null, n: 0 } };
     const t = this.config.tempo;
     this.#base = Math.min(t.maxBpm, t.startBpm + t.perPointBpm * this.points.length);
+    this.#perHit = t.perHitBpm + (t.perHitPerPointBpm ?? 0) * this.points.length;
     this.tempoEvents.push({ beat: tempoBeat, bpm: this.#base });
     const server = this.#server();
     const receiver = this.#receiver(otherTeam(teamOf(server)), false);
@@ -182,7 +184,7 @@ class Match {
     const team = teamOf(hitter);
     const t = this.config.tempo;
     this.#rallyHits++;
-    this.tempoEvents.push({ beat: hitBeat + 1, bpm: Math.min(t.maxBpm, this.#base + t.perHitBpm * this.#rallyHits) });
+    this.tempoEvents.push({ beat: hitBeat + 1, bpm: Math.min(t.maxBpm, this.#base + this.#perHit * this.#rallyHits) });
     if (this.humans.has(hitter)) {
       this.#streak[team]++;
       if (this.#streak[team] >= this.config.rally.chanceStreak && !this.#chance[team]) {

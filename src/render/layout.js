@@ -3,8 +3,8 @@ export const STAGE = Object.freeze({ w: 1600, h: 900, floorY: 760, netX: 800, ne
 
 // 선수 엉덩이 x 자리. 우리 편은 왼쪽, 상대 편은 오른쪽(좌우 대칭).
 export const SPOT_X = Object.freeze({
-  us: { rear: 150, mid: 320, front: 470 },
-  them: { rear: 1450, mid: 1280, front: 1130 },
+  us: { rear: 205, mid: 360, front: 470 },
+  them: { rear: 1395, mid: 1240, front: 1130 },
 });
 
 export function spotForMotion(motion) {

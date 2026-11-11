@@ -23,6 +23,14 @@ function median(values) {
   return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
 }
 
+// 보정용 클릭 일정: 4박 마디를 bars번. 매 마디 4번째 박(accent)이 탭할 박(targets).
+export function calibrationSchedule({ t0, config }) {
+  const { bars, beatsPerBar, bpm } = config.calibration;
+  const spb = 60 / bpm;
+  const clicks = Array.from({ length: bars * beatsPerBar }, (_, i) => ({ time: t0 + i * spb, accent: i % beatsPerBar === beatsPerBar - 1 }));
+  return { clicks, targets: clicks.filter((c) => c.accent).map((c) => c.time) };
+}
+
 // 메트로놈 탭 결과로 보정값(ms)을 구한다.
 // 클릭 하나에는 가장 가까운 탭 하나만 쓰고, 서로 다른 클릭에 맞춘 탭이 적거나 탭이 너무 흩어져 있으면 null.
 export function calibrationFromTaps({ tapTimes, clickTimes, latency, config }) {

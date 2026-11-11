@@ -1,11 +1,11 @@
-// 타이밍 보정: 메트로놈 클릭에 맞춰 탭한 결과로 보정값을 구한다.
+// 타이밍 보정: "똑 똑 똑 삑" 4박 마디를 들려주고, 매 마디 4번째 높은 "삑"에만 탭한 결과로 보정값을 구한다.
 import { el, button, screen } from './ui.js';
 import { CONFIG } from '../config.js';
-import { eventToAudioTime, calibrationFromTaps } from '../core/clock.js';
+import { eventToAudioTime, calibrationFromTaps, calibrationSchedule } from '../core/clock.js';
 
 export function showCalibrate(root, { audio, settings, onSave, onBack }) {
-  const c = CONFIG.calibration;
-  const info = el('p', { class: 'hint' }, '삑 소리에 맞춰 화면을 탭하세요');
+  const GUIDE = '똑 · 똑 · 똑 · 삑! — 네 번째 높은 "삑"에만 탭하세요';
+  const info = el('p', { class: 'hint' }, GUIDE);
   const dots = el('div', { class: 'beat-dots' });
   const pad = el('button', { class: 'tap-pad', type: 'button', disabled: 'true' }, '탭!');
   const actions = el('div', { class: 'row' });
@@ -41,16 +41,15 @@ export function showCalibrate(root, { audio, settings, onSave, onBack }) {
     clear();
     taps = [];
     await audio.unlock();
-    const spb = 60 / c.bpm;
-    const t0 = audio.ctx.currentTime + 1;
-    const clicks = Array.from({ length: c.clicks }, (_, k) => t0 + k * spb);
-    clicks.forEach((t, k) => audio.voices.click(t, { accent: k % 4 === 0, gain: 1 }));
-    dots.replaceChildren(...clicks.map(() => el('i')));
-    info.textContent = '삑 소리에 맞춰 화면을 탭하세요';
+    const { clicks, targets } = calibrationSchedule({ t0: audio.ctx.currentTime + 1, config: CONFIG });
+    // 1~3박은 작은 "똑", 4번째 박은 크고 높은 "삑"
+    clicks.forEach(({ time, accent }) => audio.voices.click(time, { accent, gain: accent ? 1 : 0.45 }));
+    dots.replaceChildren(...targets.map(() => el('i')));
+    info.textContent = GUIDE;
     actions.replaceChildren();
     pad.removeAttribute('disabled');
-    const endIn = (clicks[clicks.length - 1] + 1 - audio.ctx.currentTime) * 1000;
-    timers.push(setTimeout(() => finish(clicks), endIn));
+    const endIn = (clicks[clicks.length - 1].time + 1 - audio.ctx.currentTime) * 1000;
+    timers.push(setTimeout(() => finish(targets), endIn));
   }
 
   function finish(clicks) {

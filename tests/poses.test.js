@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DIMS, solveSkeleton } from '../src/render/skeleton.js';
-import { READY, poseAt, contactPose } from '../src/render/poses.js';
+import { READY, poseAt, contactPose, followPose } from '../src/render/poses.js';
 
 const S = (m, b, side = null) => solveSkeleton(poseAt(m, b, { side }));
 const C = (m, side = null) => solveSkeleton(contactPose(m, side));
@@ -32,6 +32,19 @@ test('언더 클리어 타점: 위로 던지듯, 라켓발 런지', () => { for 
 test('푸쉬 1박: 팔은 위 대각선, 헤드는 대각선 위', () => { const s = S('push', 1); assert.ok(s.rHand.y > s.shoulder.y); assert.ok(s.racketTip.y > s.rHand.y && s.racketTip.x > s.rHand.x); });
 test('푸쉬 타점: 라켓을 내리며 앞으로', () => { const c = C('push'), s = S('push', 1);
   assert.ok(c.racketTip.y <= s.racketTip.y - 20); assert.ok(c.racketTip.x > c.rHand.x + 60); assert.ok(c.rAnkle.x - c.oAnkle.x >= 60); });
+test('하이 클리어·스매시: 1박에 왼발(반대발)이 뒤로, 2박에 오른발(라켓발)이 그보다 더 뒤로', () => {
+  for (const m of M4) { const s0 = S(m, 0), s1 = S(m, 1), s2 = S(m, 2);
+    assert.ok(s1.oAnkle.x < s0.oAnkle.x - 30); assert.ok(s2.rAnkle.x < s1.rAnkle.x - 30); assert.ok(s2.rAnkle.x < s2.oAnkle.x); } });
+test('언더 클리어·푸쉬: 1박에 왼발이 오른발 앞으로 교차, 타점에서 오른발이 왼발 앞으로', () => {
+  for (const m of M2) for (const side of ['fore', 'back']) { const s0 = S(m, 0, side), s1 = S(m, 1, side), c = C(m, side);
+    assert.ok(s1.oAnkle.x > s1.rAnkle.x); assert.ok(s1.oAnkle.x > s0.oAnkle.x + 30); assert.ok(c.rAnkle.x > s1.oAnkle.x + 30); } });
+test('푸쉬: 팔꿈치를 들고 머리 위에서 준비해, 머리보다 조금 위 앞에서 맞히고 대각선 아래로 내려친다(스매시보다 작게)', () => {
+  const s1 = S('push', 1), c = C('push'), f = solveSkeleton(followPose('push')), hc = C('highClear');
+  assert.ok(s1.rElbow.y > s1.shoulder.y + 30); assert.ok(s1.racketHead.y > s1.head.y + 80);
+  assert.ok(c.rElbow.y > c.shoulder.y + 30);
+  assert.ok(c.racketHead.y > c.head.y + 30); assert.ok(c.racketHead.y - c.head.y < hc.racketHead.y - hc.head.y);
+  assert.ok(c.racketHead.x > c.head.x + 60);
+  assert.ok(f.racketTip.y < c.racketTip.y - 60); assert.ok(f.racketTip.x > c.rHand.x); });
 test('스윙 전에는 대기 자세 유지, 스윙하면 바로 타점 자세', () => {
   assert.deepEqual(poseAt('highClear', 3.9), poseAt('highClear', 3)); assert.deepEqual(poseAt('highClear', 4.2), poseAt('highClear', 3));
   assert.deepEqual(poseAt('highClear', 3.95, { swingBeat: 3.95 }), contactPose('highClear')); });

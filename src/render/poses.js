@@ -16,37 +16,43 @@ export const READY = P({ hipY: 138, torso: 85, rUpper: -60, rFore: -10, racket: 
 // 바운스(스플릿 스텝): 다리를 벌리고 무릎을 굽힌 채 착지.
 const BOUNCE = P({ hipY: 128, torso: 80, rUpper: -40, rFore: 10, racket: 70, oUpper: -60, oFore: 0, rFoot: [42, 0], oFoot: [-40, 0] });
 
-// 하이 클리어: 1박 반대발, 2박 라켓발 + 라켓 머리 위 대각선 앞, 3박 팔꿈치 앞·라켓 헤드 엉덩이까지.
-const HC1 = P({ hipX: -10, hipY: 126, torso: 92, rUpper: 20, rFore: 70, racket: 100, oUpper: 30, oFore: 50, rFoot: [30, 0], oFoot: [-75, 0] });
-const HC2 = P({ hipX: -45, hipY: 128, torso: 95, rUpper: 60, rFore: 95, racket: 60, oUpper: 50, oFore: 60, rFoot: [-15, 0], oFoot: [-80, 0] });
-const HC3 = P({ hipX: -45, hipY: 126, torso: 95, rUpper: 35, rFore: 175, racket: -105, oUpper: 55, oFore: 70, rFoot: [-15, 0], oFoot: [-80, 0], racketBehind: 1 });
-const HC_HIT = P({ hipX: -40, hipY: 134, torso: 88, rUpper: 85, rFore: 88, racket: 90, oUpper: -50, oFore: -80, rFoot: [-10, 0], oFoot: [-70, 0] });
-const HC_FOLLOW = P({ hipX: -30, hipY: 130, torso: 78, rUpper: -30, rFore: -60, racket: -100, oUpper: -70, oFore: -90, rFoot: [0, 0], oFoot: [-60, 0] });
+// 하이 클리어: 1박 반대발(왼발)이 뒤로, 2박 라켓발(오른발)이 그보다 더 뒤로 + 라켓 머리 위 대각선 앞,
+// 3박 팔꿈치 앞·라켓 헤드 엉덩이까지.
+const HC1 = P({ hipX: -30, hipY: 126, torso: 92, rUpper: 20, rFore: 70, racket: 100, oUpper: 30, oFore: 50, rFoot: [35, 0], oFoot: [-80, 0] });
+const HC2 = P({ hipX: -95, hipY: 128, torso: 95, rUpper: 60, rFore: 95, racket: 60, oUpper: 50, oFore: 60, rFoot: [-130, 0], oFoot: [-75, 0] });
+const HC3 = P({ hipX: -95, hipY: 126, torso: 95, rUpper: 35, rFore: 175, racket: -105, oUpper: 55, oFore: 70, rFoot: [-130, 0], oFoot: [-75, 0], racketBehind: 1 });
+const HC_HIT = P({ hipX: -85, hipY: 134, torso: 88, rUpper: 85, rFore: 88, racket: 90, oUpper: -50, oFore: -80, rFoot: [-120, 0], oFoot: [-70, 0] });
+const HC_FOLLOW = P({ hipX: -70, hipY: 130, torso: 78, rUpper: -30, rFore: -60, racket: -100, oUpper: -70, oFore: -90, rFoot: [-95, 0], oFoot: [-45, 0] });
 
-// 스매시: 3박에 점프해서 공중, 타점은 조금 앞.
-const SM3 = P({ hipX: -45, hipY: 205, torso: 95, rUpper: 35, rFore: 175, racket: -105, oUpper: 55, oFore: 70, rFoot: [-10, 70], oFoot: [-60, 80], racketBehind: 1 });
-const SM_HIT = P({ hipX: -40, hipY: 205, torso: 80, rUpper: 70, rFore: 75, racket: 70, oUpper: -40, oFore: -80, rFoot: [-5, 70], oFoot: [-60, 60] });
-const SM_FOLLOW = P({ hipX: -20, hipY: 122, torso: 70, rUpper: -50, rFore: -70, racket: -110, oUpper: -70, oFore: -90, rFoot: [20, 0], oFoot: [-55, 0] });
+// 스매시: 발은 하이 클리어와 같고, 3박에 점프해서 공중, 타점은 조금 앞.
+const SM3 = P({ hipX: -95, hipY: 205, torso: 95, rUpper: 35, rFore: 175, racket: -105, oUpper: 55, oFore: 70, rFoot: [-110, 70], oFoot: [-60, 80], racketBehind: 1 });
+const SM_HIT = P({ hipX: -90, hipY: 205, torso: 80, rUpper: 70, rFore: 75, racket: 70, oUpper: -40, oFore: -80, rFoot: [-95, 70], oFoot: [-55, 70] });
+const SM_FOLLOW = P({ hipX: -70, hipY: 122, torso: 70, rUpper: -50, rFore: -70, racket: -110, oUpper: -70, oFore: -90, rFoot: [-80, 0], oFoot: [-30, 0] });
+
+// 앞으로 가는 동작(언더 클리어·푸쉬)의 발: 1박에 왼발이 오른발 앞으로 교차해 딛고, hit에 오른발이 왼발 앞으로 런지.
+const FWD1 = { rFoot: [25, 0], oFoot: [85, 0] };
+const FWD_HIT = { rFoot: [165, 0], oFoot: [70, 0] };
 
 // 언더 클리어: 1박 반대발 + 팔 앞으로(헤드 아래), hit은 라켓발 런지 + 위로 던지듯.
 const UC1 = {
-  fore: P({ hipX: 20, hipY: 122, torso: 70, rUpper: -15, rFore: -20, racket: -110, oUpper: -100, oFore: -120, rFoot: [50, 0], oFoot: [5, 0] }),
+  fore: P({ hipX: 30, hipY: 118, torso: 70, rUpper: -15, rFore: -20, racket: -110, oUpper: -100, oFore: -120, ...FWD1 }),
   // 백핸드: 팔꿈치가 먼저 나가고 손목·라켓이 아래로 처진 모양
-  back: P({ hipX: 20, hipY: 122, torso: 70, rUpper: 35, rFore: -55, racket: -95, oUpper: -100, oFore: -120, rFoot: [50, 0], oFoot: [5, 0] }),
+  back: P({ hipX: 30, hipY: 118, torso: 70, rUpper: 35, rFore: -55, racket: -95, oUpper: -100, oFore: -120, ...FWD1 }),
 };
 const UC_HIT = {
-  fore: P({ hipX: 40, hipY: 105, torso: 65, rUpper: -5, rFore: 20, racket: 70, oUpper: -150, oFore: -160, rFoot: [115, 0], oFoot: [-10, 0] }),
-  back: P({ hipX: 40, hipY: 105, torso: 65, rUpper: 30, rFore: 50, racket: 80, oUpper: -150, oFore: -160, rFoot: [115, 0], oFoot: [-10, 0] }),
+  fore: P({ hipX: 75, hipY: 105, torso: 65, rUpper: -5, rFore: 20, racket: 70, oUpper: -150, oFore: -160, ...FWD_HIT }),
+  back: P({ hipX: 75, hipY: 105, torso: 65, rUpper: 30, rFore: 50, racket: 80, oUpper: -150, oFore: -160, ...FWD_HIT }),
 };
 const UC_FOLLOW = {
-  fore: P({ hipX: 35, hipY: 110, torso: 72, rUpper: 30, rFore: 70, racket: 110, oUpper: -140, oFore: -150, rFoot: [105, 0], oFoot: [-5, 0] }),
-  back: P({ hipX: 35, hipY: 110, torso: 72, rUpper: 40, rFore: 80, racket: 115, oUpper: -140, oFore: -150, rFoot: [105, 0], oFoot: [-5, 0] }),
+  fore: P({ hipX: 70, hipY: 110, torso: 72, rUpper: 30, rFore: 70, racket: 110, oUpper: -140, oFore: -150, rFoot: [155, 0], oFoot: [70, 0] }),
+  back: P({ hipX: 70, hipY: 110, torso: 72, rUpper: 40, rFore: 80, racket: 115, oUpper: -140, oFore: -150, rFoot: [155, 0], oFoot: [70, 0] }),
 };
 
-// 푸쉬: 1박 반대발 + 팔 위 대각선(헤드 대각선 위), hit은 라켓발 딛으며 라켓을 내리며 앞으로.
-const PU1 = P({ hipX: 20, hipY: 124, torso: 80, rUpper: 40, rFore: 60, racket: 60, oUpper: -60, oFore: -40, rFoot: [50, 0], oFoot: [5, 0] });
-const PU_HIT = P({ hipX: 40, hipY: 115, torso: 72, rUpper: 25, rFore: 15, racket: 10, oUpper: -80, oFore: -100, rFoot: [100, 0], oFoot: [0, 0] });
-const PU_FOLLOW = P({ hipX: 40, hipY: 115, torso: 70, rUpper: 10, rFore: -10, racket: -20, oUpper: -80, oFore: -100, rFoot: [100, 0], oFoot: [0, 0] });
+// 푸쉬: 스매시를 작게 한 모양(점프 없음).
+// 1박: 왼발 교차 + 팔꿈치를 들고 라켓을 머리 위 대각선으로. hit: 오른발 런지 + 머리보다 조금 위 앞에서 맞히고 대각선 아래로.
+const PU1 = P({ hipX: 30, hipY: 124, torso: 82, rUpper: 70, rFore: 105, racket: 80, oUpper: -40, oFore: -20, ...FWD1 });
+const PU_HIT = P({ hipX: 70, hipY: 112, torso: 78, rUpper: 60, rFore: 30, racket: 15, oUpper: -70, oFore: -100, ...FWD_HIT });
+const PU_FOLLOW = P({ hipX: 70, hipY: 112, torso: 74, rUpper: 20, rFore: -20, racket: -50, oUpper: -80, oFore: -100, ...FWD_HIT });
 
 // 서브(자동, 언더핸드 하이 서브). 4가지 학습 동작에는 들어가지 않는다.
 const SERVE_PREP = P({ hipY: 136, torso: 85, rUpper: -120, rFore: -100, racket: -150, oUpper: -10, oFore: 20, rFoot: [-20, 0], oFoot: [35, 0] });
