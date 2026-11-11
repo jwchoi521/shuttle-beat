@@ -12,7 +12,7 @@ test('왼손잡이 색', () => { const v = hudView({ match: fresh(), beat: 9.2, 
 test('HIT 고리는 마지막 1박 동안 줄어든다', () => { const g = b => hudView({ match: fresh(), beat: b, handedness: 'right', lastJudgment: null }).guide.hitRing;
   assert.equal(g(11), 1); assert.equal(g(11.5), 0.5); assert.equal(g(12), 0); });
 test('랠리 사이에는 안내가 없다', () => { const m = fresh(); m.resolvePlayer('miss'); assert.equal(hudView({ match: m, beat: 15, handedness: 'right', lastJudgment: null }).guide, null); });
-test('찬스 배너', () => { const m = createMatch({ seed: 2 }); m.start(0); play(m, () => 'good');
+test('찬스 배너', () => { const m = createMatch({ seed: 2 }); m.start(0); play(m, () => 'perfect');
   assert.equal(hudView({ match: m, beat: m.chanceEvents[0].beat + 0.5, handedness: 'right', lastJudgment: null }).banner, '찬스!'); });
 test('점수는 박 기준', () => { const m = fresh(); m.resolvePlayer('miss'); assert.deepEqual(hudView({ match: m, beat: 12.5, handedness: 'right', lastJudgment: null }).score, { us: 0, them: 1 }); });
 

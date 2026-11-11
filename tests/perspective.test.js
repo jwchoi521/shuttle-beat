@@ -49,7 +49,7 @@ test('다른 사람이 칠 차례면 그 사람이 돌려칠 공을 미리 보�
 
 test('찬스·연속 기록은 보는 사람 팀 것만', () => {
   const m = createMatch({ seed: 2, humans: ['me', 'opp1'] }); m.start(0);
-  for (let i = 0; i < 400 && !m.over; i++) { const s = m.pendingShot(); m.resolvePlayer('good', s.receiver); }
+  for (let i = 0; i < 400 && !m.over; i++) { const s = m.pendingShot(); m.resolvePlayer('perfect', s.receiver); }
   const us = perspective(m, 'me'), them = perspective(m, 'opp1');
   assert.ok(us.chanceEvents.every((c) => c.team === 'us'));
   assert.ok(them.chanceEvents.every((c) => c.team === 'us'));

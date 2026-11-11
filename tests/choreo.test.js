@@ -6,7 +6,7 @@ import { SPOT_X, spotForMotion } from '../src/render/layout.js';
 import { actorState } from '../src/render/choreo.js';
 import { play } from './helpers.js';
 
-const games = () => [1, 2, 3].flatMap(seed => ['singles', 'doubles'].map(mode => { const m = createMatch({ mode, seed }); m.start(0); play(m, s => (s.id % 7 === 0 ? 'miss' : 'good')); return m; }));
+const games = () => [1, 2, 3].flatMap(seed => ['singles', 'doubles'].map(mode => { const m = createMatch({ mode, seed }); m.start(0); play(m, s => (s.id % 7 === 0 ? 'miss' : 'perfect')); return m; }));
 
 test('받는 사람은 hit 박에 자기 자리에 있다', () => { for (const m of games()) for (const s of m.shots)
   assert.equal(actorState(s.receiver, s.receiveBeat, m).x, SPOT_X[teamOf(s.receiver)][spotForMotion(s.receiveMotion)]); });

@@ -84,8 +84,21 @@ class Match {
     s.result = result;
     this.statsBy[s.receiver][s.receiveMotion][result]++;
     if (result === 'miss') this.#score(otherTeam(teamOf(s.receiver)), s.receiveBeat, 'miss');
-    else this.#hit(s);
+    else {
+      // 찬스 결정타는 완벽일 때만. 좋아면 힘없이 떠서(중간·짧은 공) 상대가 스매시·푸쉬로 공격하고, 찬스는 사라진다.
+      if (s.next?.winner && result !== 'perfect') this.#weakenChance(s);
+      this.#hit(s);
+    }
     return true;
+  }
+
+  #weakenChance(s) {
+    const team = teamOf(s.receiver);
+    this.#streak[team] = 0;
+    this.#chance[team] = false;
+    const flight = this.#rng() < 0.5 ? 'mid' : 'short';
+    const receiver = this.#receiver(otherTeam(team), false);
+    s.next = { flight, receiver, winner: false };
   }
 
   scoreAt(beat) {

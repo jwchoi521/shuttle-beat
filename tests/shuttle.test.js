@@ -6,7 +6,7 @@ import { contactAt } from '../src/render/choreo.js';
 import { shuttleState } from '../src/render/shuttle.js';
 import { play } from './helpers.js';
 
-const games = () => [1, 2, 3].flatMap(seed => ['singles', 'doubles'].map(mode => { const m = createMatch({ mode, seed }); m.start(0); play(m, s => (s.id % 7 === 0 ? 'miss' : 'good')); return m; }));
+const games = () => [1, 2, 3].flatMap(seed => ['singles', 'doubles'].map(mode => { const m = createMatch({ mode, seed }); m.start(0); play(m, s => (s.id % 7 === 0 ? 'miss' : 'perfect')); return m; }));
 
 test('셔틀은 보낸 사람 타점에서 출발해 받는 사람 타점에 도착', () => { const m = games()[1]; const ca = (id, b) => contactAt(m, id, b);
   for (const s of m.shots.slice(0, 20)) { const a = shuttleState(m, s.hitBeat, { contactAt: ca }), b = shuttleState(m, s.receiveBeat - 1e-6, { contactAt: ca });
@@ -22,7 +22,7 @@ test('못 받은 셔틀은 받는 사람 쪽 코트 안(IN)에 떨어진다 — 
   let checked = 0;
   for (const mode of ['singles', 'doubles']) for (let seed = 1; seed <= 4; seed++) {
     const m = createMatch({ mode, seed }); m.start(0);
-    play(m, (s) => (s.id % 3 === 0 ? 'miss' : 'good'));
+    play(m, (s) => (s.id % 3 === 0 ? 'miss' : 'perfect'));
     const ca = (id, b) => contactAt(m, id, b);
     for (const s of m.shots.filter((x) => x.result === 'miss' || x.result === 'whiff')) {
       const st = shuttleState(m, s.receiveBeat + 0.6, { contactAt: ca });

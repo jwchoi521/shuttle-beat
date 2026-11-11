@@ -28,7 +28,7 @@ test('사람 두 명 단식: 대기 공이 번갈아 오고, 받는 사람만 �
 
 test('모든 공은 돌려칠 때의 계획(next)을 미리 갖고, 실제 다음 공이 그 계획대로 나온다', () => {
   const m = createMatch({ seed: 3, mode: 'doubles', humans: ['me', 'opp2'] }); m.start(0);
-  playAll(m, (s) => (s.id % 7 === 0 ? 'miss' : 'good'));
+  playAll(m, (s) => (s.id % 7 === 0 ? 'miss' : 'perfect'));
   for (let i = 0; i < m.shots.length - 1; i++) {
     const s = m.shots[i], n = m.shots[i + 1];
     if (s.winner) { assert.equal(s.next, null); continue; } // 결정타는 상대가 못 받으니 돌려칠 계획이 없다
@@ -40,7 +40,7 @@ test('모든 공은 돌려칠 때의 계획(next)을 미리 갖고, 실제 다�
 test('사람끼리: 팀마다 연속 6번이면 찬스, 결정타는 그 팀 사람의 스매시·푸쉬', () => {
   for (let seed = 1; seed <= 6; seed++) {
     const m = createMatch({ seed, humans: ['me', 'opp1'] }); m.start(0);
-    playAll(m, () => 'good');
+    playAll(m, () => 'perfect');
     assert.ok(m.points.every((p) => p.reason === 'winner'));
     for (const w of m.shots.filter((s) => s.winner)) {
       const team = teamOf(w.hitter);
@@ -56,7 +56,7 @@ test('사람끼리: 팀마다 연속 6번이면 찬스, 결정타는 그 팀 사
 test('사람 넷 복식: 한 랠리 안에서 같은 팀 한 사람이 연속 3번 받지 않고 끝까지 진행', () => {
   for (let seed = 1; seed <= 5; seed++) {
     const m = createMatch({ seed, mode: 'doubles', humans: ['me', 'partner', 'opp1', 'opp2'] }); m.start(0);
-    playAll(m, (s) => (s.id % 9 === 0 ? 'miss' : 'good'));
+    playAll(m, (s) => (s.id % 9 === 0 ? 'miss' : 'perfect'));
     for (const [team, rally] of ['us', 'them'].flatMap((t) => [...new Set(m.shots.map((s) => s.rally))].map((r) => [t, r]))) {
       let last = null, run = 0;
       for (const s of m.shots.filter((x) => x.rally === rally && teamOf(x.receiver) === team)) {
@@ -69,7 +69,7 @@ test('사람 넷 복식: 한 랠리 안에서 같은 팀 한 사람이 연속 3�
 
 test('공에는 포핸드·백핸드 구분이 없다', () => {
   const m = createMatch({ seed: 3, mode: 'doubles', humans: ['me', 'opp1'] }); m.start(0);
-  playAll(m, (s) => (s.id % 7 === 0 ? 'miss' : 'good'));
+  playAll(m, (s) => (s.id % 7 === 0 ? 'miss' : 'perfect'));
   assert.ok(m.shots.every((s) => !('side' in s) && !('side' in (s.next ?? {}))));
 });
 

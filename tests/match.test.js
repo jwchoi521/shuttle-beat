@@ -10,39 +10,76 @@ test('5점 내기: 계속 실패하면 0:5, 박자가 정확히 맞는다', () =
   assert.deepEqual(m.points.map(p => p.beat), [12, 24, 36, 48, 60]);
   assert.deepEqual(m.shots.filter(s => s.motion === 'serve').map(s => [s.hitter, s.hitBeat]), [['opp1', 8], ['opp1', 20], ['opp1', 32], ['opp1', 44], ['opp1', 56]]);
   assert.deepEqual(m.tempoEvents, [{ beat: 0, bpm: 90 }, { beat: 16, bpm: 95 }, { beat: 28, bpm: 100 }, { beat: 40, bpm: 105 }, { beat: 52, bpm: 110 }]); });
-test('계속 성공하면 5:0, 득점은 모두 찬스 결정타', () => { const m = createMatch({ seed: 2 }); m.start(0); play(m, () => 'good');
+test('계속 성공하면 5:0, 득점은 모두 찬스 결정타', () => { const m = createMatch({ seed: 2 }); m.start(0); play(m, () => 'perfect');
   assert.deepEqual(m.score, { us: 5, them: 0 }); assert.ok(m.points.every(p => p.reason === 'winner'));
   for (const w of m.shots.filter(s => s.winner)) {
     const before = m.shots.filter(s => s.rally === w.rally && s.hitter === 'me' && s.motion !== 'serve' && s.hitBeat < w.hitBeat);
     assert.ok(before.length >= 6); assert.ok(['smash', 'push'].includes(w.motion)); assert.equal(w.result, 'whiff'); } });
 test('찬스 전 스매시·푸쉬는 상대가 받는다', () => { let checked = 0;
-  for (let seed = 1; seed <= 8; seed++) { const m = createMatch({ seed }); m.start(0); play(m, () => 'good');
+  for (let seed = 1; seed <= 8; seed++) { const m = createMatch({ seed }); m.start(0); play(m, () => 'perfect');
     for (const s of m.shots.filter(s => s.hitter === 'me' && (s.motion === 'smash' || s.motion === 'push'))) {
       const n = m.shots.filter(x => x.rally === s.rally && x.hitter === 'me' && x.motion !== 'serve' && x.hitBeat < s.hitBeat).length;
       if (n < 6) { checked++; assert.equal(s.winner, false); assert.equal(s.result, 'auto'); } } }
   assert.ok(checked > 0); });
 test('찬스 뒤 상대 하이 클리어는 나에게 중간 또는 짧게', () => {
-  for (let seed = 1; seed <= 5; seed++) { const m = createMatch({ seed }); m.start(0); play(m, () => 'good');
+  for (let seed = 1; seed <= 5; seed++) { const m = createMatch({ seed }); m.start(0); play(m, () => 'perfect');
     for (const c of m.chanceEvents) { const next = m.shots.find(s => s.hitBeat >= c.beat && s.team === 'them' && s.motion === 'highClear');
       assert.ok(['mid', 'short'].includes(next.flight)); assert.equal(next.receiver, 'me'); } } });
-test('랠리 처음 두 타구는 길게', () => { const m = createMatch({ seed: 4 }); m.start(0); play(m, s => (s.id % 9 === 0 ? 'miss' : 'good'));
+test('랠리 처음 두 타구는 길게', () => { const m = createMatch({ seed: 4 }); m.start(0); play(m, s => (s.id % 9 === 0 ? 'miss' : 'perfect'));
   for (let r = 1; r <= m.shots.at(-1).rally; r++) assert.ok(m.shots.filter(s => s.rally === r && s.motion !== 'serve').slice(0, 2).every(s => s.flight === 'long')); });
 test('비행 박 수와 팀 교대', () => { const m = createMatch({ seed: 5 }); m.start(0); play(m, s => (s.id % 4 === 0 ? 'miss' : 'perfect'));
   for (const s of m.shots) { assert.equal(s.receiveBeat - s.hitBeat, MOTION_BEATS[s.receiveMotion]); assert.notEqual(teamOf(s.receiver), s.team); } });
-test('템포: 타격 1박 뒤 +1.5, 최대 160', () => { const m = createMatch({ seed: 3 }); m.start(0); play(m, () => 'good');
+test('템포: 타격 1박 뒤 +1.5, 최대 160', () => { const m = createMatch({ seed: 3 }); m.start(0); play(m, () => 'perfect');
   assert.deepEqual(m.tempoEvents.slice(0, 2), [{ beat: 0, bpm: 90 }, { beat: 13, bpm: 91.5 }]);
-  const cfg = { ...CONFIG, tempo: { ...CONFIG.tempo, perHitBpm: 10 } }; const f = createMatch({ seed: 3, config: cfg }); f.start(0); play(f, () => 'good');
+  const cfg = { ...CONFIG, tempo: { ...CONFIG.tempo, perHitBpm: 10 } }; const f = createMatch({ seed: 3, config: cfg }); f.start(0); play(f, () => 'perfect');
   assert.ok(f.tempoEvents.every(e => e.bpm <= 160)); assert.ok(f.tempoEvents.some(e => e.bpm === 160)); });
 test('점수가 날수록 타격마다 빨라지는 폭이 커진다', () => {
   const m = createMatch({ seed: 6 }); m.start(0);
-  play(m, (s) => (s.rally <= 2 ? 'miss' : 'good'));
+  play(m, (s) => (s.rally <= 2 ? 'miss' : 'perfect'));
   const i = m.tempoEvents.findIndex((e) => e.bpm === 100);
   assert.ok(i > 0);
   assert.ok(Math.abs(m.tempoEvents[i + 1].bpm - 102.3) < 1e-9, String(m.tempoEvents[i + 1].bpm));
 });
-test('같은 시드는 같은 경기', () => { const run = () => { const m = createMatch({ seed: 9 }); m.start(0); play(m, s => (s.id % 6 === 0 ? 'miss' : 'good')); return m.shots; };
+test('같은 시드는 같은 경기', () => { const run = () => { const m = createMatch({ seed: 9 }); m.start(0); play(m, s => (s.id % 6 === 0 ? 'miss' : 'perfect')); return m.shots; };
   assert.deepEqual(run(), run()); });
 test('대기 공이 없으면 resolvePlayer는 false', () => { const m = createMatch({ seed: 1 }); m.start(0); play(m, () => 'miss');
   assert.equal(m.resolvePlayer('good'), false); assert.deepEqual(m.score, { us: 0, them: 5 }); });
 test('scoreAt은 박 기준', () => { const m = createMatch({ seed: 1 }); m.start(0); play(m, () => 'miss');
   assert.deepEqual(m.scoreAt(11.9), { us: 0, them: 0 }); assert.deepEqual(m.scoreAt(12), { us: 0, them: 1 }); });
+
+// 찬스의 스매시·푸쉬(결정타 계획이 있는 공)까지 완벽으로 진행
+function toWinnerChance(m) {
+  for (let i = 0; i < 500; i++) {
+    const s = m.pendingShot();
+    if (s.next?.winner) return s;
+    m.resolvePlayer('perfect');
+  }
+  throw new Error('no chance shot');
+}
+
+test('찬스 결정타는 완벽일 때만 득점', () => {
+  const m = createMatch({ seed: 4 }); m.start(0);
+  const s = toWinnerChance(m);
+  m.resolvePlayer('perfect');
+  const w = m.shots[m.shots.indexOf(s) + 1];
+  assert.equal(w.winner, true); assert.equal(w.result, 'whiff'); assert.deepEqual(m.score, { us: 1, them: 0 });
+});
+
+test('찬스에서 좋아면 힘없이 떠서 상대가 스매시·푸쉬로 공격하고, 찬스는 사라진다', () => {
+  for (const seed of [4, 5, 6, 7]) {
+    const m = createMatch({ seed }); m.start(0);
+    const s = toWinnerChance(m);
+    m.resolvePlayer('good');
+    const weak = m.shots[m.shots.indexOf(s) + 1];
+    assert.equal(weak.winner, false);
+    assert.ok(['mid', 'short'].includes(weak.flight), weak.flight);
+    assert.ok(['smash', 'push'].includes(weak.receiveMotion));
+    assert.equal(weak.result, 'auto');
+    const back = m.shots[m.shots.indexOf(weak) + 1];
+    assert.equal(back.receiver, 'me');
+    assert.ok(['smashDown', 'pushDown'].includes(back.flight));
+    assert.deepEqual(m.score, { us: 0, them: 0 });
+    assert.equal(m.chance, false);
+    assert.equal(m.streak, 1);
+  }
+});
