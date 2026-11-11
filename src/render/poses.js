@@ -52,8 +52,9 @@ const UC_FOLLOW = {
 // 1박: 왼발 교차 + 팔과 라켓을 수직 위로 세운다.
 // hit: 오른발 런지 + 곧게 편 팔이 수직에서 대각선 위(약 45°)까지 내려오며 맞힌다. follow: 팔이 수평까지 더 내려간다.
 const PU1 = P({ hipX: 30, hipY: 124, torso: 82, rUpper: 88, rFore: 90, racket: 85, oUpper: -40, oFore: -20, ...FWD1 });
-const PU_HIT = P({ hipX: 70, hipY: 112, torso: 80, rUpper: 45, rFore: 45, racket: 35, oUpper: -70, oFore: -100, ...FWD_HIT });
-const PU_FOLLOW = P({ hipX: 72, hipY: 112, torso: 76, rUpper: 5, rFore: 0, racket: -15, oUpper: -80, oFore: -100, ...FWD_HIT });
+const PU_HIT = P({ hipX: 70, hipY: 112, torso: 80, rUpper: 50, rFore: 50, racket: 40, oUpper: -70, oFore: -100, ...FWD_HIT });
+// 친 뒤에도 팔이 비스듬히 아래까지 계속 내려가고 라켓도 아래를 향한다(내려친 느낌).
+const PU_FOLLOW = P({ hipX: 72, hipY: 112, torso: 70, rUpper: -25, rFore: -35, racket: -60, oUpper: -80, oFore: -100, ...FWD_HIT });
 
 // 서브(자동, 언더핸드 하이 서브). 4가지 학습 동작에는 들어가지 않는다.
 const SERVE_PREP = P({ hipY: 136, torso: 85, rUpper: -120, rFore: -100, racket: -150, oUpper: -10, oFore: 20, rFoot: [-20, 0], oFoot: [35, 0] });
@@ -94,9 +95,19 @@ function mix(a, b, t) {
   return out;
 }
 
-function afterSwing(motion, side, t) {
-  if (t < 0.5) return mix(contactPose(motion, side), followPose(motion, side), t / 0.5);
-  if (t < 1) return mix(followPose(motion, side), READY, (t - 0.5) / 0.5);
+// 스윙: 탭한 순간의 자세(pre)에서 SWING_BEATS 동안 타점 자세로 휘두르고, 이어서 팔로스루 → 기본 자세.
+// 푸쉬는 내려친 팔로스루 자세에서 잠깐 머물러 아래로 내려친 느낌을 남긴다.
+const SWING_BEATS = 0.1;
+const FOLLOW_TIMING = { default: { to: 0.5, hold: 0.5 }, push: { to: 0.45, hold: 0.75 } };
+function afterSwing(motion, side, t, pre = null) {
+  const contact = contactPose(motion, side);
+  if (pre && t < SWING_BEATS - 1e-9) return mix(pre, contact, t / SWING_BEATS);
+  const u = pre ? t - SWING_BEATS : t;
+  const { to, hold } = FOLLOW_TIMING[motion] ?? FOLLOW_TIMING.default;
+  const follow = followPose(motion, side);
+  if (u < to) return mix(contact, follow, u / to);
+  if (u < hold) return follow;
+  if (u < 1) return mix(follow, READY, (u - hold) / (1 - hold));
   return READY;
 }
 
@@ -130,7 +141,10 @@ function basePoseAt(motion, motionBeat, { side = null, swingBeat = null } = {}) 
     return afterSwing('serve', null, motionBeat);
   }
   if (motionBeat < 0) return READY;
-  if (swingBeat !== null && motionBeat >= swingBeat) return afterSwing(motion, side, motionBeat - swingBeat);
+  if (swingBeat !== null && motionBeat >= swingBeat) {
+    const pre = basePoseAt(motion, swingBeat, { side, swingBeat: null });
+    return afterSwing(motion, side, motionBeat - swingBeat, pre);
+  }
   const frames = keyframesFor(motion, side);
   const last = MOTION_BEATS[motion] - 1;
   if (motionBeat >= last) return frames[last].pose;

@@ -65,6 +65,16 @@ test('바운스 박: 살짝 뛰어올랐다가(발이 뜸) 무릎을 굽혀 눌�
   } });
 test('스윙 전에는 대기 자세 유지, 스윙하면 바로 타점 자세', () => {
   assert.deepEqual(poseAt('highClear', 3.9), poseAt('highClear', 3)); assert.deepEqual(poseAt('highClear', 4.2), poseAt('highClear', 3));
-  assert.deepEqual(poseAt('highClear', 3.95, { swingBeat: 3.95 }), contactPose('highClear')); });
+  // 탭(스윙) 순간에는 준비 자세에서 출발해 0.1박 뒤 타점 자세가 된다(순간 이동하지 않고 휘두르는 게 보이게).
+  assert.deepEqual(poseAt('highClear', 3.95, { swingBeat: 3.95 }), poseAt('highClear', 3));
+  assert.deepEqual(poseAt('highClear', 4.05, { swingBeat: 3.95 }), contactPose('highClear'));
+  const mid = poseAt('push', 1.08, { swingBeat: 1.03 }).rUpper;
+  assert.ok(mid < poseAt('push', 1).rUpper && mid > contactPose('push').rUpper); });
+test('푸쉬: 친 뒤에도 팔이 계속 아래로 내려가 잠깐 머문다', () => {
+  const sb = 1.9, fp = followPose('push'), c = C('push'), f = solveSkeleton(fp);
+  assert.ok(fp.rUpper <= -15);
+  assert.ok(f.racketTip.y < c.shoulder.y);
+  assert.ok(poseAt('push', sb + 0.3, { swingBeat: sb }).rUpper < contactPose('push').rUpper - 20);
+  assert.ok(poseAt('push', sb + 0.7, { swingBeat: sb }).rUpper <= fp.rUpper + 5); });
 test('보간 값은 양 끝 사이', () => { const a = poseAt('highClear', 1).rUpper, b = poseAt('highClear', 2).rUpper, m = poseAt('highClear', 1.5).rUpper;
   assert.ok(m >= Math.min(a, b) && m <= Math.max(a, b)); });

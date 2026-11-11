@@ -103,7 +103,7 @@ export function createRenderer(canvas) {
       triggers(match, beat, me, meJoints, lastJudgment);
       fx.draw(ctx);
       ctx.restore();
-      drawHud(ctx, hudView({ match, beat, handedness, lastJudgment }), { mode: match.mode, judgeAt: { x: meJoints.head.x + 40, y: meJoints.head.y - 150 }, tutorial });
+      drawHud(ctx, hudView({ match, beat, handedness, lastJudgment, tutorial }), { mode: match.mode, judgeAt: { x: meJoints.head.x + 40, y: meJoints.head.y - 150 }, tutorial });
       stage.end();
     },
   };

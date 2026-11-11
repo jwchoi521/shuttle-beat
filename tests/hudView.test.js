@@ -15,3 +15,10 @@ test('랠리 사이에는 안내가 없다', () => { const m = fresh(); m.resolv
 test('찬스 배너', () => { const m = createMatch({ seed: 2 }); m.start(0); play(m, () => 'good');
   assert.equal(hudView({ match: m, beat: m.chanceEvents[0].beat + 0.5, handedness: 'right', lastJudgment: null }).banner, '찬스!'); });
 test('점수는 박 기준', () => { const m = fresh(); m.resolvePlayer('miss'); assert.deepEqual(hudView({ match: m, beat: 12.5, handedness: 'right', lastJudgment: null }).score, { us: 0, them: 1 }); });
+
+test('연습 안내 문구는 처음 몇 초만', () => {
+  const v = (beat) => hudView({ match: fresh(), beat, handedness: 'right', lastJudgment: null, tutorial: { target: 'push', done: [] } });
+  assert.match(v(1).tutorialHint, /푸쉬/);
+  assert.equal(v(10).tutorialHint, null);
+  assert.equal(hudView({ match: fresh(), beat: 1, handedness: 'right', lastJudgment: null }).tutorialHint, null);
+});

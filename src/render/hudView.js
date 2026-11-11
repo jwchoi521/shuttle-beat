@@ -1,5 +1,8 @@
 // 화면 안내(HUD)에 보여 줄 내용(브라우저 API 없음).
-import { stepLabels, footSteps, footSide, bannerText, MOTION_BEATS } from '../core/motions.js';
+import { stepLabels, footSteps, footSide, bannerText, MOTION_BEATS, MOTION_NAMES } from '../core/motions.js';
+
+// 연습 안내 문구는 시작하고 이 박까지만 보인다(80BPM에서 약 4.5초).
+export const TUTORIAL_HINT_BEATS = 6;
 
 export const SIDE_COLORS = Object.freeze({ left: '#3A7BFF', right: '#FF4D4D' });
 
@@ -31,7 +34,7 @@ function guideFor(shot, beat, handedness, active) {
   };
 }
 
-export function hudView({ match, beat, handedness, lastJudgment }) {
+export function hudView({ match, beat, handedness, lastJudgment, tutorial = null }) {
   let banner = null;
   if (match.chanceEvents.some((c) => c.beat <= beat && beat < c.beat + 2)) banner = '찬스!';
   const mine = activeShot(match, beat, 'me');
@@ -45,7 +48,11 @@ export function hudView({ match, beat, handedness, lastJudgment }) {
   const judgment = lastJudgment && beat - lastJudgment.beat < 1 && beat >= lastJudgment.beat
     ? { text: lastJudgment.text, age: beat - lastJudgment.beat, kind: lastJudgment.kind }
     : null;
+  const tutorialHint = tutorial && beat < TUTORIAL_HINT_BEATS && tutorial.target
+    ? `지금 연습: ${MOTION_NAMES[tutorial.target]} · 위 버튼으로 다른 동작을 고를 수 있어요`
+    : null;
   return {
+    tutorialHint,
     score: match.scoreAt(beat),
     bpm: bpmAtBeat(match, beat),
     streak: match.streak,
