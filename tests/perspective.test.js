@@ -1,0 +1,58 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createMatch } from '../src/core/match.js';
+import { perspective, perspectiveMap } from '../src/core/perspective.js';
+
+test('자리 바꾸기 표: 보는 사람이 me, 같은 팀이 partner, 상대 팀이 opp1·opp2', () => {
+  assert.deepEqual(perspectiveMap('me'), { ids: { me: 'me', partner: 'partner', opp1: 'opp1', opp2: 'opp2' }, teams: { us: 'us', them: 'them' } });
+  assert.deepEqual(perspectiveMap('opp2').ids, { opp2: 'me', opp1: 'partner', me: 'opp1', partner: 'opp2' });
+  assert.deepEqual(perspectiveMap('partner').ids, { partner: 'me', me: 'partner', opp1: 'opp1', opp2: 'opp2' });
+  assert.deepEqual(perspectiveMap('opp1').teams, { them: 'us', us: 'them' });
+});
+
+test('상대 자리(opp1)에서 보면 내 공이 me로, 점수가 뒤집혀 보인다', () => {
+  const m = createMatch({ seed: 1, humans: ['me', 'opp1'] }); m.start(0);
+  const v = perspective(m, 'opp1');
+  assert.equal(v.pendingShot(), null);
+  m.resolvePlayer('good', 'me');
+  const p = v.pendingShot();
+  assert.equal(p.receiver, 'me');
+  assert.equal(p.hitter, 'opp1');
+  assert.equal(p.team, 'them');
+  assert.equal(v.resolvePlayer('miss'), true);
+  assert.deepEqual(m.score, { us: 1, them: 0 });
+  assert.deepEqual(v.score, { us: 0, them: 1 });
+  assert.deepEqual(v.scoreAt(1000), { us: 0, them: 1 });
+  assert.equal(v.points[0].team, 'them');
+  assert.equal(v.stats.highClear.miss, 1);
+});
+
+test('다른 사람이 칠 차례면 그 사람이 돌려칠 공을 미리 보여 준다(소리·안내를 제때 내려고)', () => {
+  const m = createMatch({ seed: 1, humans: ['me', 'opp1'] }); m.start(0);
+  const mine = perspective(m, 'me');
+  const theirs = perspective(m, 'opp1');
+  const pend = m.pendingShot();
+  assert.equal(pend.receiver, 'me');
+  assert.equal(mine.shots.length, m.shots.length);
+  assert.equal(theirs.shots.length, m.shots.length + 1);
+  const proj = theirs.shots.at(-1);
+  assert.equal(proj.projected, true);
+  assert.equal(proj.hitBeat, pend.receiveBeat);
+  assert.equal(proj.flight, pend.next.flight);
+  assert.equal(proj.receiver, 'me');
+  m.resolvePlayer('good', 'me');
+  const real = theirs.shots[pend.id];
+  assert.equal(real.projected, undefined);
+  assert.equal(real.flight, proj.flight);
+  assert.equal(theirs.shots[pend.id - 1].result, 'good');
+});
+
+test('찬스·연속 기록은 보는 사람 팀 것만', () => {
+  const m = createMatch({ seed: 2, humans: ['me', 'opp1'] }); m.start(0);
+  for (let i = 0; i < 400 && !m.over; i++) { const s = m.pendingShot(); m.resolvePlayer('good', s.receiver); }
+  const us = perspective(m, 'me'), them = perspective(m, 'opp1');
+  assert.ok(us.chanceEvents.every((c) => c.team === 'us'));
+  assert.ok(them.chanceEvents.every((c) => c.team === 'us'));
+  assert.equal(us.chanceEvents.length + them.chanceEvents.length, m.chanceEvents.length);
+  assert.equal(them.winner, m.winner === 'us' ? 'them' : 'us');
+});
