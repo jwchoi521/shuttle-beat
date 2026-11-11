@@ -45,6 +45,15 @@ test('푸쉬: 팔꿈치를 들고 머리 위에서 준비해, 머리보다 조�
   assert.ok(c.racketHead.y > c.head.y + 30); assert.ok(c.racketHead.y - c.head.y < hc.racketHead.y - hc.head.y);
   assert.ok(c.racketHead.x > c.head.x + 60);
   assert.ok(f.racketTip.y < c.racketTip.y - 60); assert.ok(f.racketTip.x > c.rHand.x); });
+test('바운스 박: 살짝 뛰어올랐다가(발이 뜸) 무릎을 굽혀 눌렀다 이어진다', () => {
+  for (const m of [...M4, ...M2]) {
+    const base = poseAt(m, 0, { side: 'fore' });
+    const up = solveSkeleton(poseAt(m, 0.15, { side: 'fore' }));
+    const dip = poseAt(m, 0.4, { side: 'fore' });
+    assert.ok(foot(up) >= 15, `${m} hop ${foot(up)}`);
+    assert.ok(dip.hipY < base.hipY);
+    assert.ok(foot(solveSkeleton(poseAt(m, 0.7, { side: 'fore' }))) <= 6);
+  } });
 test('스윙 전에는 대기 자세 유지, 스윙하면 바로 타점 자세', () => {
   assert.deepEqual(poseAt('highClear', 3.9), poseAt('highClear', 3)); assert.deepEqual(poseAt('highClear', 4.2), poseAt('highClear', 3));
   assert.deepEqual(poseAt('highClear', 3.95, { swingBeat: 3.95 }), contactPose('highClear')); });

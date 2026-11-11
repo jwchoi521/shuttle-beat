@@ -99,7 +99,28 @@ function afterSwing(motion, side, t) {
   return READY;
 }
 
-export function poseAt(motion, motionBeat, { side = null, swingBeat = null } = {}) {
+// 바운스(스플릿 스텝) 반동: 박에 맞춰 살짝 뛰어올랐다가(0~0.3박), 착지하며 무릎을 굽혀 눌렀다가(0.3~0.55박) 이어진다.
+const HOP_UP = 26;
+const HOP_DIP = 12;
+function withBounce(pose, mb) {
+  if (mb <= 0 || mb >= 0.55) return pose;
+  if (mb < 0.3) return { ...pose, hipY: pose.hipY + HOP_UP * Math.sin((Math.PI * mb) / 0.3) };
+  // 착지: 발은 바닥에 둔 채 엉덩이만 낮춰 무릎이 굽게 한다.
+  const sk = solveSkeleton(pose);
+  const hipY = pose.hipY - HOP_DIP * Math.sin((Math.PI * (mb - 0.3)) / 0.25);
+  const hip = { x: pose.hipX, y: hipY };
+  const r = legAngles(hip, sk.rAnkle);
+  const o = legAngles(hip, sk.oAnkle);
+  return { ...pose, hipY, rThigh: r.thigh, rShin: r.shin, oThigh: o.thigh, oShin: o.shin };
+}
+
+export function poseAt(motion, motionBeat, opts = {}) {
+  const pose = basePoseAt(motion, motionBeat, opts);
+  const swung = opts.swingBeat !== null && opts.swingBeat !== undefined && motionBeat >= opts.swingBeat;
+  return MOTION_BEATS[motion] && !swung ? withBounce(pose, motionBeat) : pose;
+}
+
+function basePoseAt(motion, motionBeat, { side = null, swingBeat = null } = {}) {
   if (motion === 'idle') return READY;
   if (motion === 'serve') {
     if (motionBeat < -2) return READY;
