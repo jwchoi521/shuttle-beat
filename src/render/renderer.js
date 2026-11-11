@@ -69,7 +69,7 @@ export function createRenderer(canvas) {
       fx.stars(meJoints.racketHead.x, meJoints.racketHead.y);
     }
     match.points.forEach((p, i) => {
-      if (p.reason === 'winner' && beat >= p.beat && !fired.has(`point:${i}`)) { fired.add(`point:${i}`); fx.shake(24); }
+      if ((p.reason === 'winner' || p.reason === 'power') && beat >= p.beat && !fired.has(`point:${i}`)) { fired.add(`point:${i}`); fx.shake(24); }
     });
   }
 

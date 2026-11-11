@@ -22,3 +22,10 @@ test('연습 안내 문구는 처음 몇 초만', () => {
   assert.equal(v(10).tutorialHint, null);
   assert.equal(hudView({ match: fresh(), beat: 1, handedness: 'right', lastJudgment: null }).tutorialHint, null);
 });
+
+test('강타가 날아오면 받는 사람에게 강타 배너', () => {
+  const m = createMatch({ seed: 1, humans: ['me', 'opp1'] }); m.start(0);
+  let p = m.pendingShot();
+  while (!(p.power && p.receiver === 'me')) { m.resolvePlayer(p.power ? 'good' : 'perfect', p.receiver); p = m.pendingShot(); }
+  assert.match(hudView({ match: m, beat: p.hitBeat + 0.5, handedness: 'right', lastJudgment: null }).banner, /강타/);
+});

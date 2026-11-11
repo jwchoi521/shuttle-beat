@@ -81,12 +81,14 @@ class Match {
   resolvePlayer(result, id = 'me') {
     const s = this.pendingShot(id);
     if (!s) return false;
+    // 강타는 '완벽'으로만 막을 수 있다.
+    if (s.power && result === 'good') result = 'miss';
     s.result = result;
     this.statsBy[s.receiver][s.receiveMotion][result]++;
-    if (result === 'miss') this.#score(otherTeam(teamOf(s.receiver)), s.receiveBeat, 'miss');
+    if (result === 'miss') this.#score(otherTeam(teamOf(s.receiver)), s.receiveBeat, s.power ? 'power' : 'miss');
     else {
-      // 찬스 결정타를 '좋아'로 치면 찬스가 사라진다.
-      if (s.next?.winner && result !== 'perfect') {
+      // 찬스 공격(결정타·강타)을 '좋아'로 치면 찬스가 사라진다.
+      if ((s.next?.winner || s.next?.power) && result !== 'perfect') {
         const team = teamOf(s.receiver);
         this.#streak[team] = 0;
         this.#chance[team] = false;
@@ -115,7 +117,7 @@ class Match {
     this.tempoEvents.push({ beat: tempoBeat, bpm: this.#base });
     const server = this.#server();
     const receiver = this.#receiver(otherTeam(teamOf(server)), false);
-    this.#advance(this.#makeShot({ hitter: server, motion: 'serve', hitBeat: serveBeat, flight: 'long', receiver, winner: false }));
+    this.#advance(this.#makeShot({ hitter: server, motion: 'serve', hitBeat: serveBeat, flight: 'long', receiver, winner: false, power: false }));
   }
 
   #server() {
@@ -154,20 +156,23 @@ class Match {
     const team = teamOf(hitter);
     const other = otherTeam(team);
     const hitNo = this.#rallyHits + 1;
-    const winner = this.humans.has(hitter) && this.#chance[team] && (motion === 'smash' || motion === 'push');
+    const attack = this.humans.has(hitter) && this.#chance[team] && (motion === 'smash' || motion === 'push');
     const flight = this.#flight(motion, team, hitNo);
     const forced = this.#chance[other] && motion === 'highClear';
     const receiver = this.#receiver(other, forced);
-    // '좋아'로 칠 때 힘없이 뜨는 공의 종류도 미리 정해 둔다(온라인에서 서버 확인 전에 화면에 바로 그리려고).
-    const weak = winner || (this.config.rally.pressureOnGood && motion === 'underClear');
-    return weak ? { flight, receiver, winner, weakFlight: this.#rng() < 0.5 ? 'mid' : 'short' } : { flight, receiver, winner };
+    // 찬스 공격: 컴퓨터가 받으면 결정타(못 받음), 사람이 받으면 강타('완벽'으로만 막음).
+    const winner = attack && !this.humans.has(receiver);
+    const power = attack && this.humans.has(receiver);
+    // 힘없이 뜨는 공의 종류도 미리 정해 둔다(온라인에서 서버 확인 전에 화면에 바로 그리려고).
+    const weak = attack || s.power || (this.config.rally.pressureOnGood && motion === 'underClear');
+    return weak ? { flight, receiver, winner, power, weakFlight: this.#rng() < 0.5 ? 'mid' : 'short' } : { flight, receiver, winner, power };
   }
 
-  #makeShot({ hitter, motion, hitBeat, flight, receiver, winner }) {
+  #makeShot({ hitter, motion, hitBeat, flight, receiver, winner, power }) {
     const receiveMotion = receiveMotionFor(flight);
     const shot = {
       id: this.#nextId++, rally: this.rally, hitter, team: teamOf(hitter), motion, hitBeat, flight,
-      receiver, receiveMotion, receiveBeat: hitBeat + MOTION_BEATS[receiveMotion], winner, result: null, next: null,
+      receiver, receiveMotion, receiveBeat: hitBeat + MOTION_BEATS[receiveMotion], winner, power, result: null, next: null,
     };
     this.shots.push(shot);
     if (!winner) shot.next = this.#plan(shot);
@@ -202,8 +207,13 @@ class Match {
         this.chanceEvents.push({ beat: hitBeat + 1, team });
       }
     }
-    const { flight, receiver, winner } = prev.next;
-    this.#advance(this.#makeShot({ hitter, motion: prev.receiveMotion, hitBeat, flight, receiver, winner }));
+    const { flight, receiver, winner, power } = prev.next;
+    // 강타를 치면 찬스를 쓴 것이다.
+    if (power) {
+      this.#streak[team] = 0;
+      this.#chance[team] = false;
+    }
+    this.#advance(this.#makeShot({ hitter, motion: prev.receiveMotion, hitBeat, flight, receiver, winner, power }));
   }
 
   #flight(motion, team, hitNo) {
@@ -237,13 +247,16 @@ class Match {
   }
 }
 
-// 공 s를 result(완벽·좋아)로 돌려칠 때 실제로 나갈 공. 경기 엔진과 화면 미리 보기가 같이 쓴다.
-// 찬스 결정타를 '좋아'로 치거나, 스매시·푸쉬를 언더 클리어 '좋아'로 받으면 힘없이 떠서(중간·짧은 공) 상대가 다시 공격한다.
+// 공 s를 result(완벽·좋아)로 돌려칠 때 실제로 나갈 공(못 막으면 null). 경기 엔진과 화면 미리 보기가 같이 쓴다.
+// 힘없이 떠서(중간·짧은 공) 상대가 다시 공격하는 경우:
+// 찬스 공격을 '좋아'로 칠 때, 스매시·푸쉬를 언더 클리어 '좋아'로 받을 때, 강타를 '완벽'으로 막을 때('좋아'로는 못 막음).
 export function returnPlanFor(s, result, config) {
   const n = s.next;
   if (!n || (result !== 'perfect' && result !== 'good')) return null;
-  if (result === 'good' && n.weakFlight && (n.winner || config.rally.pressureOnGood)) return { flight: n.weakFlight, receiver: n.receiver, winner: false };
-  return { flight: n.flight, receiver: n.receiver, winner: n.winner };
+  const weak = { flight: n.weakFlight, receiver: n.receiver, winner: false, power: false };
+  if (s.power) return result === 'perfect' ? weak : null;
+  if (result === 'good' && n.weakFlight && (n.winner || n.power || config.rally.pressureOnGood)) return weak;
+  return { flight: n.flight, receiver: n.receiver, winner: n.winner, power: n.power };
 }
 
 export function createMatch({ mode = 'singles', seed = 1, config = CONFIG, humans = ['me'], steer = null } = {}) {

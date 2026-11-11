@@ -49,7 +49,8 @@ test('다른 사람이 칠 차례면 그 사람이 돌려칠 공을 미리 보�
 
 test('찬스·연속 기록은 보는 사람 팀 것만', () => {
   const m = createMatch({ seed: 2, humans: ['me', 'opp1'] }); m.start(0);
-  for (let i = 0; i < 400 && !m.over; i++) { const s = m.pendingShot(); m.resolvePlayer('perfect', s.receiver); }
+  for (let i = 0; i < 400 && !m.over; i++) { const s = m.pendingShot(); m.resolvePlayer(s.power ? 'good' : 'perfect', s.receiver); }
+  assert.equal(m.over, true);
   const us = perspective(m, 'me'), them = perspective(m, 'opp1');
   assert.ok(us.chanceEvents.every((c) => c.team === 'us'));
   assert.ok(them.chanceEvents.every((c) => c.team === 'us'));
@@ -86,4 +87,15 @@ test('실패로 보낸 공은 미리 넘기지 않는다', () => {
   const v = perspective(m, 'me', { localResult: () => 'miss' });
   assert.equal(v.shots.length, m.shots.length);
   assert.equal(v.shots.at(-1).id, pend.id);
+});
+
+test('강타를 좋아로 치면 못 막으니 미리 넘기지 않는다', () => {
+  const m = createMatch({ seed: 1, humans: ['me', 'opp1'] }); m.start(0);
+  let p = m.pendingShot();
+  while (!(p.power && p.receiver === 'me')) { m.resolvePlayer(p.power ? 'good' : 'perfect', p.receiver); p = m.pendingShot(); }
+  const good = perspective(m, 'me', { localResult: () => 'good' });
+  assert.equal(good.shots.at(-1).id, p.id);
+  assert.equal(good.shots.at(-1).power, true);
+  const perfect = perspective(m, 'me', { localResult: () => 'perfect' });
+  assert.equal(perfect.shots.at(-1).projected, true);
 });

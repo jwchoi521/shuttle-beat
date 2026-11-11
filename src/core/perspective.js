@@ -29,7 +29,7 @@ export function perspective(match, viewer = 'me', { localResult = () => undefine
       v = {
         id: s.id, rally: s.rally, hitter: ids[s.hitter], team: teams[s.team], motion: s.motion, hitBeat: s.hitBeat,
         flight: s.flight, receiver: ids[s.receiver], receiveMotion: s.receiveMotion, receiveBeat: s.receiveBeat,
-        winner: s.winner,
+        winner: s.winner, power: s.power,
         get result() { return s.result; },
       };
       wrapped.set(s, v);
@@ -41,7 +41,7 @@ export function perspective(match, viewer = 'me', { localResult = () => undefine
     return {
       id: -s.id, rally: s.rally, hitter: ids[s.receiver], team: teams[teamOf(s.receiver)], motion: s.receiveMotion,
       hitBeat: s.receiveBeat, flight: n.flight, receiver: ids[n.receiver], receiveMotion,
-      receiveBeat: s.receiveBeat + MOTION_BEATS[receiveMotion], winner: n.winner, result: null, projected: true,
+      receiveBeat: s.receiveBeat + MOTION_BEATS[receiveMotion], winner: n.winner, power: n.power, result: null, projected: true,
     };
   };
 

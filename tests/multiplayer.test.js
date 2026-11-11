@@ -37,20 +37,55 @@ test('모든 공은 돌려칠 때의 계획(next)을 미리 갖고, 실제 다�
   }
 });
 
-test('사람끼리: 팀마다 연속 6번이면 찬스, 결정타는 그 팀 사람의 스매시·푸쉬', () => {
+// 강타를 '좋아'로 받으면 공격 쪽 점수, 나머지는 완벽
+const blockGood = (s) => (s.power ? 'good' : 'perfect');
+
+test('사람끼리: 완벽 6번이면 찬스, 찬스의 스매시·푸쉬는 결정타가 아니라 강타(완벽으로만 받음)', () => {
   for (let seed = 1; seed <= 6; seed++) {
     const m = createMatch({ seed, humans: ['me', 'opp1'] }); m.start(0);
-    playAll(m, () => 'perfect');
-    assert.ok(m.points.every((p) => p.reason === 'winner'));
-    for (const w of m.shots.filter((s) => s.winner)) {
+    playAll(m, blockGood);
+    assert.ok(m.shots.every((s) => !s.winner));
+    assert.ok(m.points.every((p) => p.reason === 'power'));
+    const powers = m.shots.filter((s) => s.power);
+    assert.ok(powers.length >= m.points.length);
+    for (const w of powers) {
       const team = teamOf(w.hitter);
       const before = m.shots.filter((s) => s.rally === w.rally && s.motion !== 'serve' && teamOf(s.hitter) === team && s.hitBeat < w.hitBeat);
       assert.ok(before.length >= 6);
       assert.ok(['smash', 'push'].includes(w.motion));
-      assert.equal(w.result, 'whiff');
+      assert.equal(w.result, 'miss'); // '좋아'로는 못 막는다
     }
-    assert.ok(m.chanceEvents.every((c) => c.team === 'us' || c.team === 'them'));
   }
+});
+
+test('강타를 완벽으로 받으면 짧게 떠서 다시 공격당하고, 찬스는 한 번 쓰면 사라진다', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const m = createMatch({ seed, humans: ['me', 'opp1'] }); m.start(0);
+    let p = m.pendingShot();
+    while (!p.power) { m.resolvePlayer('perfect', p.receiver); p = m.pendingShot(); }
+    const attackers = teamOf(p.hitter);
+    assert.equal(m.chanceOf(attackers), false);
+    assert.equal(m.resolvePlayer('perfect', p.receiver), true);
+    assert.equal(m.points.length, 0);
+    const back = m.pendingShot();
+    assert.equal(back.hitter, p.receiver);
+    assert.ok(['mid', 'short'].includes(back.flight));
+    assert.equal(back.power, false);
+  }
+});
+
+test('사람 + 컴퓨터 복식: 찬스 공을 컴퓨터가 받으면 결정타, 사람이 받으면 강타', () => {
+  let winners = 0, powers = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    const m = createMatch({ seed, mode: 'doubles', humans: ['me', 'opp1'] }); m.start(0);
+    playAll(m, blockGood);
+    for (const s of m.shots.filter((x) => x.winner || x.power)) {
+      assert.equal(s.power, m.humans.has(s.receiver));
+      assert.equal(s.winner, !m.humans.has(s.receiver));
+      if (s.winner) winners++; else powers++;
+    }
+  }
+  assert.ok(winners > 0 && powers > 0);
 });
 
 test('사람 넷 복식: 한 랠리 안에서 같은 팀 한 사람이 연속 3번 받지 않고 끝까지 진행', () => {

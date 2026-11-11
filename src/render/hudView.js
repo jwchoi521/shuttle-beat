@@ -38,6 +38,7 @@ export function hudView({ match, beat, handedness, lastJudgment, tutorial = null
   let banner = null;
   if (match.chanceEvents.some((c) => c.beat <= beat && beat < c.beat + 2)) banner = '찬스!';
   const mine = activeShot(match, beat, 'me');
+  if (!banner && mine?.power && beat < mine.hitBeat + 1.5) banner = '강타! 완벽으로 막아요';
   if (!banner && mine && beat < mine.hitBeat + 1.5) banner = bannerText(mine.receiveMotion);
   let guide = null;
   if (mine) guide = guideFor(mine, beat, handedness, true);

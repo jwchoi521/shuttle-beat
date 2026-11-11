@@ -59,6 +59,18 @@ test('온라인: 내가 친 공은 서버 확인 전에도 화면에서 바로 �
   assert.equal(real.flight, last.flight);
 });
 
+test('온라인: 강타를 좋아 타이밍에 치면 못 막은 것(실패)으로 보낸다', async () => {
+  const o = online();
+  let p = o.match.pendingShot();
+  while (!(p.power && p.receiver === 'me')) { o.match.resolvePlayer(p.power ? 'good' : 'perfect', p.receiver); p = o.match.pendingShot(); }
+  const h = await harness({ extra: o.extra });
+  h.runTo(h.s.tempoMap.timeAt(p.receiveBeat) + LAT + 0.09);
+  const before = h.played.length;
+  h.listeners.pointerdown({ timeStamp: h.perf(), cancelable: false });
+  assert.deepEqual(o.sent, [[p.id, 'miss']]);
+  assert.ok(h.played.slice(before).some((e) => e.name === 'miss'));
+});
+
 test('온라인: 다른 사람 판정도 서버 소식대로 적용하고, 일시정지는 하지 않는다', async () => {
   const o = online('opp1');
   const h = await harness({ extra: o.extra });

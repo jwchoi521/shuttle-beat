@@ -14,7 +14,7 @@ import { sfxEvents } from '../audio/sfxEvents.js';
 import { createScheduler } from '../audio/scheduler.js';
 import { createRenderer } from '../render/renderer.js';
 
-const JUDGE_TEXT = { perfect: '완벽!', good: '좋아!', early: '빨라요', late: '늦어요', none: '놓쳤어요' };
+const JUDGE_TEXT = { perfect: '완벽!', good: '좋아!', early: '빨라요', late: '늦어요', none: '놓쳤어요', blocked: '못 막았어요' };
 
 export function startSession({
   canvas, audio, settings, config = CONFIG, autoplay = false, seed = Date.now() >>> 0, onEnd, onPauseChange = () => {},
@@ -73,6 +73,8 @@ export function startSession({
   }
 
   function judge(shot, verdict, beat) {
+    // 강타는 '완벽'으로만 막을 수 있다.
+    if (shot.power && verdict === 'good') verdict = 'blocked';
     const ok = verdict === 'perfect' || verdict === 'good';
     audio.voices[ok ? (verdict === 'perfect' ? 'hitPerfect' : 'hit') : 'miss'](now(), { gain: 1 });
     const result = ok ? verdict : 'miss';
