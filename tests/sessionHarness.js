@@ -1,7 +1,7 @@
 // startSession을 Node에서 결정적으로 돌리기 위한 브라우저 흉내(테스트 파일마다 별도 프로세스라 전역 설정이 섞이지 않음).
 export const LAT = 0.03;
 
-export async function harness({ calibrationMs = 0 } = {}) {
+export async function harness({ calibrationMs = 0, extra = {} } = {}) {
   let perf = 0;
   let audioT = 0;
   let suspended = false;
@@ -51,6 +51,7 @@ export async function harness({ calibrationMs = 0 } = {}) {
   const s = startSession({
     canvas, audio, settings: { mode: 'singles', handedness: 'right', calibrationMs }, seed: 1, onEnd: noop,
     onPauseChange: (p) => pauses.push(p),
+    ...extra,
   });
   const step = (dt) => {
     if (!suspended) audioT += dt;

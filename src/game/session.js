@@ -1,9 +1,13 @@
 // 경기 한 판: 입력 → 판정 → 경기 엔진 → 소리 예약 → 그리기. 시계는 오디오 시계 하나.
+// 혼자 하는 경기(기본), 튜토리얼(game.isDone), 온라인 경기(net)를 같은 흐름으로 돌린다.
+// 온라인: 내 탭은 바로 소리·스윙으로 반응하고 서버로 보낸다. 경기 진행은 서버가 돌려준 판정 순서대로만 한다.
 import { CONFIG } from '../config.js';
 import { createMatch } from '../core/match.js';
+import { perspective } from '../core/perspective.js';
 import { TempoMap, syncTempo } from '../core/tempoMap.js';
 import { eventToAudioTime, heardBeat } from '../core/clock.js';
 import { summarize } from '../core/summary.js';
+import { serverToAudio } from '../net/clockSync.js';
 import { classifyTap, expiredShot } from './tapLogic.js';
 import { musicEvents } from '../audio/music.js';
 import { sfxEvents } from '../audio/sfxEvents.js';
@@ -12,21 +16,30 @@ import { createRenderer } from '../render/renderer.js';
 
 const JUDGE_TEXT = { perfect: '완벽!', good: '좋아!', early: '빨라요', late: '늦어요', none: '놓쳤어요' };
 
-export function startSession({ canvas, audio, settings, config = CONFIG, autoplay = false, seed = Date.now() >>> 0, onEnd, onPauseChange = () => {} }) {
+export function startSession({
+  canvas, audio, settings, config = CONFIG, autoplay = false, seed = Date.now() >>> 0, onEnd, onPauseChange = () => {},
+  game = null, net = null, labels = null, tutorial = null,
+}) {
   const ac = audio.ctx;
   const now = () => ac.currentTime;
   const latency = () => audio.latency();
-  const match = createMatch({ mode: settings.mode, seed, config });
-  match.start(0);
-  const tempoMap = new TempoMap({ beat: 0, time: now() + config.audio.startLeadSec, bpm: config.tempo.startBpm });
+  const calibSec = () => settings.calibrationMs / 1000;
+  const match = game?.match ?? (() => { const m = createMatch({ mode: settings.mode, seed, config }); m.start(0); return m; })();
+  const cfg = match.config;
+  const view = perspective(match, game?.viewer ?? 'me');
+  // 온라인이면 서버가 정한 시작 시각에 0박이 "들리도록" 맞춘다.
+  const anchorTime = () => (net
+    ? serverToAudio({ serverMs: net.startAt, offsetMs: net.offsetMs(), perfNowMs: performance.now(), audioNow: now() }) - latency() - calibSec()
+    : now() + cfg.audio.startLeadSec);
+  const tempoMap = new TempoMap({ beat: 0, time: anchorTime(), bpm: cfg.tempo.startBpm });
   let applied = syncTempo(tempoMap, match.tempoEvents, 0);
   const bpmAt = (b) => tempoMap.bpmAt(b);
 
   const scheduler = createScheduler({
     tempoMap,
     now,
-    lookaheadSec: config.audio.lookaheadSec,
-    collect: (a, b) => [...musicEvents(a, b, bpmAt), ...sfxEvents(match, a, b, settings.handedness)],
+    lookaheadSec: cfg.audio.lookaheadSec,
+    collect: (a, b) => [...musicEvents(a, b, bpmAt), ...sfxEvents(view, a, b, settings.handedness)],
     play: (e, time) => {
       if (e.voice) return audio.voices[e.voice](time, { midi: e.midi, midis: e.midis, dur: (e.durBeats * 60) / bpmAt(e.beat), vel: e.vel });
       return audio.voices[e.sound](time, { gain: e.gain });
@@ -35,6 +48,7 @@ export function startSession({ canvas, audio, settings, config = CONFIG, autopla
 
   const renderer = createRenderer(canvas);
   const swingBeats = new Map();
+  const sent = new Set();
   let lastJudgment = null;
   let paused = false;
   let ended = false;
@@ -46,6 +60,8 @@ export function startSession({ canvas, audio, settings, config = CONFIG, autopla
   let stopped = false;
   let clickNodes = [];
   let raf = 0;
+  let doneAt = null;
+  let ticks = 0;
 
   // 판정과 같은 기준(출력 지연 + 사용자 보정)으로 지금 들리는 박을 그린다.
   const currentBeat = () => heardBeat(tempoMap, now(), latency(), settings.calibrationMs);
@@ -55,13 +71,15 @@ export function startSession({ canvas, audio, settings, config = CONFIG, autopla
     scheduler.tick();
   }
 
-  function judge(verdict, beat) {
-    if (verdict === 'perfect' || verdict === 'good') {
-      audio.voices[verdict === 'perfect' ? 'hitPerfect' : 'hit'](now(), { gain: 1 });
-      match.resolvePlayer(verdict);
+  function judge(shot, verdict, beat) {
+    const ok = verdict === 'perfect' || verdict === 'good';
+    audio.voices[ok ? (verdict === 'perfect' ? 'hitPerfect' : 'hit') : 'miss'](now(), { gain: 1 });
+    const result = ok ? verdict : 'miss';
+    if (net) {
+      sent.add(shot.id);
+      net.send(shot.id, result);
     } else {
-      audio.voices.miss(now(), { gain: 1 });
-      match.resolvePlayer('miss');
+      view.resolvePlayer(result);
     }
     lastJudgment = { text: JUDGE_TEXT[verdict], beat, kind: verdict };
     sync();
@@ -70,11 +88,11 @@ export function startSession({ canvas, audio, settings, config = CONFIG, autopla
   function tapAt(timeStamp) {
     if (paused || ended) return;
     const tapAudioTime = eventToAudioTime(timeStamp, performance.now(), now());
-    const r = classifyTap({ match, tempoMap, tapAudioTime, latency: latency(), calibMs: settings.calibrationMs, config });
-    if (!r) return;
-    const beat = tempoMap.beatAt(tapAudioTime - settings.calibrationMs / 1000 - latency());
+    const r = classifyTap({ match: view, tempoMap, tapAudioTime, latency: latency(), calibMs: settings.calibrationMs, config: cfg });
+    if (!r || sent.has(r.shot.id)) return;
+    const beat = tempoMap.beatAt(tapAudioTime - calibSec() - latency());
     swingBeats.set(r.shot.id, beat);
-    judge(r.verdict, beat);
+    judge(r.shot, r.verdict, beat);
   }
 
   const onPointer = (e) => {
@@ -95,29 +113,59 @@ export function startSession({ canvas, audio, settings, config = CONFIG, autopla
     if (!paused && !ended && !stopped && ac.state !== 'running') pause();
   };
 
+  // 온라인: 서버 판정을 받은 순서대로 경기를 진행한다(내 판정도 서버를 거쳐 돌아온다).
+  const unsubscribe = net?.subscribe(({ shotId, slot, result }) => {
+    const p = match.pendingShot();
+    if (p && p.id === shotId && p.receiver === slot) {
+      match.resolvePlayer(result, slot);
+      sync();
+    }
+  });
+
+  // 온라인: 오디오 시계가 멈췄다 돌아오거나 서버 시계 추정이 바뀌면 시각표를 서버에 다시 맞춘다.
+  function resync() {
+    net.ping?.();
+    const drift = anchorTime() - tempoMap.timeAt(0);
+    if (Math.abs(drift) < 0.03) return;
+    const t = now();
+    const oldBeat = tempoMap.beatAt(t);
+    tempoMap.shift(drift);
+    scheduler.cancelAfter(t);
+    scheduler.seek(Math.max(oldBeat, tempoMap.beatAt(t)));
+  }
+
   function frame() {
     raf = requestAnimationFrame(frame);
     if (paused) return;
     sync();
     const lat = latency();
-    const pending = match.pendingShot();
-    if (autoplay && pending && now() - lat - settings.calibrationMs / 1000 >= tempoMap.timeAt(pending.receiveBeat)) {
+    const pending = view.pendingShot();
+    if (autoplay && pending && !sent.has(pending.id) && now() - lat - calibSec() >= tempoMap.timeAt(pending.receiveBeat)) {
       swingBeats.set(pending.id, pending.receiveBeat);
-      judge('perfect', pending.receiveBeat);
+      judge(pending, 'perfect', pending.receiveBeat);
     }
-    const expired = expiredShot({ match, tempoMap, audioNow: now(), latency: lat, calibMs: settings.calibrationMs, config });
-    if (expired) judge('none', expired.receiveBeat);
+    const expired = expiredShot({ match: view, tempoMap, audioNow: now(), latency: lat, calibMs: settings.calibrationMs, config: cfg });
+    if (expired && !sent.has(expired.id)) judge(expired, 'none', expired.receiveBeat);
     let beat = currentBeat();
     if (countInUntil !== null) {
       if (beat < countInUntil) beat = countInUntil;
       else countInUntil = null;
     }
-    renderer.draw({ match, beat, handedness: settings.handedness, swingBeats, lastJudgment });
-    if (match.over && !ended && beat >= match.endBeat + config.flow.resultDelayBeats) {
-      ended = true;
-      stop();
-      onEnd?.(summarize(match));
+    const tutorialView = tutorial ? { done: tutorial.done, target: tutorial.target } : null;
+    renderer.draw({ match: view, beat, handedness: settings.handedness, swingBeats, lastJudgment, labels, tutorial: tutorialView });
+    if (ended) return;
+    if (game?.isDone) {
+      if (doneAt === null && game.isDone()) doneAt = beat + 2;
+      if (doneAt !== null && beat >= doneAt) finish({ tutorial: true });
+    } else if (view.over && beat >= view.endBeat + cfg.flow.resultDelayBeats) {
+      finish(summarize(view));
     }
+  }
+
+  function finish(result) {
+    ended = true;
+    stop();
+    onEnd?.(result);
   }
 
   function stopClicks(after) {
@@ -129,7 +177,7 @@ export function startSession({ canvas, audio, settings, config = CONFIG, autopla
   }
 
   function pause() {
-    if (paused || ended || stopped) return;
+    if (net || paused || ended || stopped) return; // 온라인 경기는 멈추지 않는다
     paused = true;
     pausedAt = now();
     stopClicks(pausedAt);
@@ -168,11 +216,16 @@ export function startSession({ canvas, audio, settings, config = CONFIG, autopla
     onPauseChange(false);
   }
 
-  const timer = setInterval(() => { if (!paused) sync(); }, config.audio.tickMs);
+  const timer = setInterval(() => {
+    if (paused) return;
+    if (net && ++ticks % 40 === 0) resync();
+    sync();
+  }, cfg.audio.tickMs);
 
   function stop() {
     stopped = true;
     stopClicks(-Infinity);
+    unsubscribe?.();
     ac.removeEventListener?.('statechange', onAudioState);
     cancelAnimationFrame(raf);
     clearInterval(timer);
@@ -197,6 +250,7 @@ export function startSession({ canvas, audio, settings, config = CONFIG, autopla
 
   return {
     match,
+    view,
     tempoMap,
     pause,
     resume,

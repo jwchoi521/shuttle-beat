@@ -85,3 +85,17 @@ h2.lose { color: var(--blue); }
   .btn.big { min-height: 58px; font-size: 26px; }
   .hint { font-size: 19px; }
 }
+
+/* 친구와 함께 */
+.text-input { font: 24px var(--font); padding: 8px 14px; min-height: 52px; width: min(320px, 80vw); border: 4px solid var(--ink); border-radius: 16px; text-align: center; background: #fff; color: var(--ink); }
+.text-input.code { width: 180px; letter-spacing: 6px; text-transform: uppercase; }
+.error { color: #d6336c; min-height: 1.2em; }
+.room-code { color: var(--orange); letter-spacing: 4px; }
+.label.us { color: var(--orange); }
+.label.them { color: var(--blue); }
+.players { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; min-width: 220px; }
+.player { display: flex; justify-content: space-between; gap: 12px; font-size: 20px; padding: 4px 10px; border-radius: 12px; background: #f6f1e7; }
+.player.ready { background: #dff5e3; }
+.player b { font-weight: 400; }
+.small-btn { min-height: 52px; min-width: auto; font-size: 20px; padding: 4px 16px; }
+.btn[disabled] { opacity: 0.55; cursor: default; }

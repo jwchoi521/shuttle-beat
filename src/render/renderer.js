@@ -75,7 +75,7 @@ export function createRenderer(canvas) {
 
   return {
     resize: stage.resize,
-    draw({ match, beat, handedness, swingBeats, lastJudgment }) {
+    draw({ match, beat, handedness, swingBeats, lastJudgment, labels = null, tutorial = null }) {
       const now = performance.now();
       fx.update(Math.min(0.1, (now - lastWall) / 1000));
       lastWall = now;
@@ -95,7 +95,7 @@ export function createRenderer(canvas) {
         }
         const joints = drawCharacter(ctx, {
           x: st.x, facing: st.facing, pose, palette: PALETTES[id], handedness: id === 'me' ? handedness : 'right',
-          isMe: id === 'me', expression: expressionFor(id, match, beat, lastJudgment), footFlash,
+          isMe: id === 'me', expression: expressionFor(id, match, beat, lastJudgment), footFlash, tag: labels?.[id] ?? null,
         });
         if (id === 'me') { me = st; meJoints = joints; }
       }
@@ -103,7 +103,7 @@ export function createRenderer(canvas) {
       triggers(match, beat, me, meJoints, lastJudgment);
       fx.draw(ctx);
       ctx.restore();
-      drawHud(ctx, hudView({ match, beat, handedness, lastJudgment }), { mode: match.mode, judgeAt: { x: meJoints.head.x + 40, y: meJoints.head.y - 150 } });
+      drawHud(ctx, hudView({ match, beat, handedness, lastJudgment }), { mode: match.mode, judgeAt: { x: meJoints.head.x + 40, y: meJoints.head.y - 150 }, tutorial });
       stage.end();
     },
   };

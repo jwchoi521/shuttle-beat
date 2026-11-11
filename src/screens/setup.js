@@ -16,7 +16,7 @@ function calibText(ms) {
   return `보정 ${ms > 0 ? '+' : ''}${ms}ms`;
 }
 
-export function showSetup(root, { settings, onChange, onCalibrate, onPlay }) {
+export function showSetup(root, { settings, onChange, onCalibrate, onPractice, onPlay }) {
   let s = { ...settings };
   const body = el('div', { class: 'col' });
   const section = screen(root, el('h2', {}, '준비'), body);
@@ -36,6 +36,7 @@ export function showSetup(root, { settings, onChange, onCalibrate, onPlay }) {
       ),
       el('div', { class: 'row' },
         el('div', { class: 'field' }, button('타이밍 보정', onCalibrate), el('span', { class: 'legend' }, calibText(s.calibrationMs))),
+        el('div', { class: 'field' }, button('연습하기', onPractice), el('span', { class: 'legend' }, '4가지 동작 튜토리얼')),
         button('경기 시작', () => onPlay(s), 'primary big'),
       ),
     );

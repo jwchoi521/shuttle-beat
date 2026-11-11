@@ -1,24 +1,39 @@
-// 화면 흐름: 타이틀 → 준비 → 경기 → 결과. ?poses는 자세 확인 화면, ?autoplay는 자동 경기(개발용).
+// 화면 흐름
+//   혼자: 타이틀 → 준비 → (연습) → 경기 → 결과
+//   친구와 함께: 타이틀 → 이름·방 만들기/참가 → 튜토리얼(건너뛰기 가능) → 대기실 → 경기 → 결과 → 대기실
+// ?poses는 자세 확인 화면, ?autoplay는 자동 경기(개발용), ?room=코드는 초대 링크.
 import { createStage } from './render/stage.js';
 import { drawPoseSheet } from './render/poseSheet.js';
 import { createAudioEngine } from './audio/engine.js';
 import { startSession } from './game/session.js';
 import { loadSettings, saveSettings } from './core/settings.js';
+import { createMatch } from './core/match.js';
+import { createTutorial } from './core/tutorial.js';
+import { perspectiveMap } from './core/perspective.js';
 import { el } from './screens/ui.js';
 import { showTitle } from './screens/title.js';
 import { showSetup } from './screens/setup.js';
 import { showCalibrate } from './screens/calibrate.js';
 import { showPause } from './screens/pause.js';
 import { showResult } from './screens/result.js';
+import { showOnline } from './screens/online.js';
+import { showLobby } from './screens/lobby.js';
 
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
+const NAME_KEY = 'shuttle-beat:name';
 
 function storage() {
   try { return window.localStorage; } catch { return undefined; }
 }
+function loadName() {
+  try { return storage()?.getItem(NAME_KEY) ?? ''; } catch { return ''; }
+}
+function saveName(n) {
+  try { storage()?.setItem(NAME_KEY, n); } catch { /* 저장소 없음 */ }
+}
 
-const state = { settings: loadSettings(storage()), audio: null };
+const state = { settings: loadSettings(storage()), audio: null, net: null, room: null };
 let cleanup = null;
 
 function go(show, props) {
@@ -37,47 +52,74 @@ function setSettings(s) {
   saveSettings(storage(), s);
 }
 
-function showGame(root) {
-  const canvas = el('canvas', { class: 'stage' });
-  const muteBtn = el('button', { class: 'icon-btn', type: 'button', 'aria-label': '소리 켜기/끄기' }, state.audio.muted ? '🔇' : '🔊');
-  const pauseBtn = el('button', { class: 'icon-btn', type: 'button', 'aria-label': '일시정지' }, '⏸');
-  const wrap = el('section', { class: 'game' },
-    canvas,
-    el('div', { class: 'hud-buttons' }, pauseBtn, muteBtn),
-    el('div', { class: 'rotate-hint' }, '가로로 돌리면 더 크게 보여요'),
-  );
-  root.append(wrap);
-  let closePause = null;
-  const session = startSession({
-    canvas,
-    audio: state.audio,
-    settings: state.settings,
-    autoplay: params.has('autoplay'),
-    onEnd: (summary) => go(showResult, {
-      summary,
-      mode: state.settings.mode,
-      onAgain: async () => { await ensureAudio(); go(showGame); },
-      onHome: () => go(showTitle, titleProps),
-    }),
-    onPauseChange: (paused) => {
-      closePause?.();
-      closePause = null;
-      if (paused) {
-        closePause = showPause(wrap, {
-          onResume: async () => { await state.audio.unlock(); session.resume(); },
-          onQuit: () => go(showTitle, titleProps),
-        });
-      }
+// 경기 화면 틀: 캔버스 + 왼쪽 위 버튼들. sessionOptions는 startSession에 그대로 넘긴다.
+function gameScreen({ sessionOptions, allowPause = true, extraButton = null }) {
+  return (root) => {
+    const canvas = el('canvas', { class: 'stage' });
+    const muteBtn = el('button', { class: 'icon-btn', type: 'button', 'aria-label': '소리 켜기/끄기' }, state.audio.muted ? '🔇' : '🔊');
+    const pauseBtn = allowPause ? el('button', { class: 'icon-btn', type: 'button', 'aria-label': '일시정지' }, '⏸') : null;
+    const extra = extraButton ? el('button', { class: 'btn small-btn', type: 'button' }, extraButton.text) : null;
+    const wrap = el('section', { class: 'game' },
+      canvas,
+      el('div', { class: 'hud-buttons' }, pauseBtn, muteBtn, extra),
+      el('div', { class: 'rotate-hint' }, '가로로 돌리면 더 크게 보여요'),
+    );
+    root.append(wrap);
+    let closePause = null;
+    const session = startSession({
+      canvas,
+      audio: state.audio,
+      settings: state.settings,
+      autoplay: params.has('autoplay'),
+      onPauseChange: (paused) => {
+        closePause?.();
+        closePause = null;
+        if (paused) {
+          closePause = showPause(wrap, {
+            onResume: async () => { await state.audio.unlock(); session.resume(); },
+            onQuit: () => go(showTitle, titleProps),
+          });
+        }
+      },
+      ...sessionOptions,
+    });
+    pauseBtn?.addEventListener('click', () => session.pause());
+    extra?.addEventListener('click', () => extraButton.onClick(session));
+    muteBtn.addEventListener('click', () => {
+      state.audio.setMuted(!state.audio.muted);
+      muteBtn.textContent = state.audio.muted ? '🔇' : '🔊';
+    });
+    if (import.meta.env.DEV || params.has('autoplay')) { window.__session = session; window.__audio = state.audio; }
+    return () => { session.stop(); closePause?.(); wrap.remove(); };
+  };
+}
+
+// ---------- 혼자 하기 ----------
+function playSolo() {
+  go(gameScreen({
+    sessionOptions: {
+      onEnd: (summary) => go(showResult, {
+        summary,
+        mode: state.settings.mode,
+        onAgain: async () => { await ensureAudio(); playSolo(); },
+        onHome: () => go(showTitle, titleProps),
+      }),
     },
-  });
-  pauseBtn.addEventListener('click', () => session.pause());
-  muteBtn.addEventListener('click', () => {
-    state.audio.setMuted(!state.audio.muted);
-    muteBtn.textContent = state.audio.muted ? '🔇' : '🔊';
-  });
-  window.__session = session;
-  window.__audio = state.audio;
-  return () => { session.stop(); closePause?.(); wrap.remove(); };
+  }));
+}
+
+// 튜토리얼: 네 동작을 한 번씩 성공하면 끝. 건너뛰기 가능.
+function playTutorial(onDone, { allowPause = true } = {}) {
+  const tutorial = createTutorial({ seed: Date.now() >>> 0 });
+  go(gameScreen({
+    allowPause,
+    sessionOptions: {
+      game: { match: tutorial.match, viewer: 'me', isDone: () => tutorial.finished },
+      tutorial,
+      onEnd: () => onDone(),
+    },
+    extraButton: { text: '건너뛰기', onClick: () => onDone() },
+  }));
 }
 
 const setupProps = () => ({
@@ -89,11 +131,108 @@ const setupProps = () => ({
     onSave: (ms) => { setSettings({ ...state.settings, calibrationMs: ms }); go(showSetup, setupProps()); },
     onBack: () => go(showSetup, setupProps()),
   }),
-  onPlay: async (s) => { setSettings(s); await ensureAudio(); go(showGame); },
+  onPractice: async () => { await ensureAudio(); playTutorial(() => go(showSetup, setupProps())); },
+  onPlay: async (s) => { setSettings(s); await ensureAudio(); playSolo(); },
 });
+
+// ---------- 친구와 함께 ----------
+async function ensureNet() {
+  if (!state.net) {
+    const { connectNet } = await import('./net/net.js');
+    state.net = connectNet();
+    state.net.on('start', startOnlineMatch);
+    state.net.syncClock(6);
+  }
+  return state.net;
+}
+
+const inviteUrl = () => `${location.origin}${location.pathname}?room=${state.room?.code ?? ''}`;
+
+function showOnlineEntry(error = '') {
+  go(showOnline, {
+    name: loadName(),
+    code: params.get('room')?.toUpperCase() ?? '',
+    error,
+    onCreate: async (mode, name) => {
+      await ensureAudio();
+      saveName(name);
+      const net = await ensureNet();
+      const r = await net.create(name, mode);
+      return enterRoom(r);
+    },
+    onJoin: async (code, name) => {
+      await ensureAudio();
+      saveName(name);
+      const net = await ensureNet();
+      const r = await net.join(code, name);
+      return enterRoom(r);
+    },
+    onBack: () => go(showTitle, titleProps),
+  });
+}
+
+function enterRoom(r) {
+  if (!r || r.error) return r?.error ?? '서버에 연결하지 못했어요';
+  state.room = { code: r.code, slot: r.slot };
+  history.replaceState(null, '', `?room=${r.code}`);
+  // 들어오자마자 튜토리얼. 다 하거나 건너뛰면 준비 완료.
+  playTutorial(() => { state.net.ready(true); goLobby(); }, { allowPause: false });
+  return null;
+}
+
+function goLobby() {
+  go(showLobby, {
+    net: state.net,
+    mySlot: state.room.slot,
+    inviteUrl,
+    onTutorial: () => playTutorial(() => { state.net.ready(true); goLobby(); }, { allowPause: false }),
+    onLeave: leaveRoom,
+  });
+}
+
+function leaveRoom() {
+  state.net?.leave();
+  state.room = null;
+  history.replaceState(null, '', location.pathname);
+  go(showTitle, titleProps);
+}
+
+async function startOnlineMatch(m) {
+  if (!state.room) return;
+  const net = state.net;
+  await net.syncClock(4);
+  const viewer = state.room.slot;
+  const match = createMatch({ mode: m.mode, seed: m.seed, humans: m.humans });
+  match.start(0);
+  const ids = perspectiveMap(viewer).ids;
+  const labels = Object.fromEntries(Object.entries(m.names).filter(([slot]) => slot !== viewer).map(([slot, name]) => [ids[slot], name]));
+  go(gameScreen({
+    allowPause: false,
+    sessionOptions: {
+      game: { match, viewer },
+      labels,
+      net: {
+        startAt: m.startAt,
+        offsetMs: () => net.offsetMs,
+        ping: () => net.ping(),
+        send: (shotId, result) => net.sendJudgment(shotId, result),
+        subscribe: (fn) => net.on('judgment', fn),
+      },
+      onEnd: (summary) => go(showResult, {
+        summary,
+        mode: m.mode,
+        againText: '방으로 돌아가기',
+        homeText: '나가기',
+        onAgain: () => goLobby(),
+        onHome: leaveRoom,
+      }),
+    },
+  }));
+}
 
 const titleProps = {
   onStart: async () => { await ensureAudio(); go(showSetup, setupProps()); },
+  onOnline: () => showOnlineEntry(),
 };
 
 if (params.has('poses')) {
@@ -105,6 +244,8 @@ if (params.has('poses')) {
   window.addEventListener('resize', draw);
   document.fonts?.ready.then(draw);
   draw();
+} else if (params.has('room')) {
+  showOnlineEntry();
 } else {
   go(showTitle, titleProps);
 }

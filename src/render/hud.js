@@ -78,9 +78,25 @@ function guideBar(ctx, g) {
   ctx.restore();
 }
 
-// opts: { mode, judgeAt: {x, y} | null }
-export function drawHud(ctx, view, { mode, judgeAt = null }) {
-  scoreboard(ctx, view, mode);
+// 튜토리얼 진행표: 네 동작 중 끝낸 것은 초록, 지금 연습할 것은 노랑.
+const TUTORIAL_CHIPS = [['highClear', '하이 클리어'], ['underClear', '언더 클리어'], ['smash', '스매시'], ['push', '푸쉬']];
+function tutorialBoard(ctx, { done, target }) {
+  const w = 200, gap = 14, y = 22, h = 62;
+  let x = (STAGE.w - (w * 4 + gap * 3)) / 2;
+  for (const [motion, name] of TUTORIAL_CHIPS) {
+    const isDone = done.includes(motion);
+    const isNow = motion === target;
+    box(ctx, x, y, w, h, 18, isDone ? '#5CC97B' : isNow ? '#FFD23F' : '#FFFFFF', INK, isNow ? 7 : 5);
+    label(ctx, `${isDone ? '✓ ' : ''}${name}`, x + w / 2, y + h / 2, 30, isDone ? '#FFFFFF' : INK, { stroke: null });
+    x += w + gap;
+  }
+  label(ctx, '연습: 노란 동작을 성공하면 다음으로', STAGE.w / 2, 116, 28, INK);
+}
+
+// opts: { mode, judgeAt: {x, y} | null, tutorial: { done, target } | null }
+export function drawHud(ctx, view, { mode, judgeAt = null, tutorial = null }) {
+  if (tutorial) tutorialBoard(ctx, tutorial);
+  else scoreboard(ctx, view, mode);
   if (view.banner) banner(ctx, view.banner);
   if (view.guide) guideBar(ctx, view.guide);
   if (view.judgment && judgeAt) {

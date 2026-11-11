@@ -114,8 +114,22 @@ function face(ctx, head, facing, palette, expression, isMe) {
   ctx.restore();
 }
 
-// opts: { x, facing, pose, palette, handedness, isMe, expression, footFlash, marker }
-export function drawCharacter(ctx, { x, facing, pose, palette, handedness = 'right', isMe = false, expression = 'normal', footFlash = null, marker = isMe }) {
+function nameTag(ctx, head, text) {
+  const y = head.y - DIMS.headR - 34;
+  ctx.font = '26px Jua, sans-serif';
+  const w = Math.max(60, ctx.measureText(text).width + 28);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.roundRect(head.x - w / 2, y - 22, w, 38, 12); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = INK;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, head.x, y - 3);
+}
+
+// opts: { x, facing, pose, palette, handedness, isMe, expression, footFlash, marker, tag }
+export function drawCharacter(ctx, { x, facing, pose, palette, handedness = 'right', isMe = false, expression = 'normal', footFlash = null, marker = isMe, tag = null }) {
   const sk = solveSkeleton(pose);
   const P = (p) => toScreen(p, x, facing);
   const j = Object.fromEntries(Object.entries(sk).map(([k, v]) => [k, P(v)]));
@@ -165,6 +179,7 @@ export function drawCharacter(ctx, { x, facing, pose, palette, handedness = 'rig
     wristband();
   }
 
+  if (!marker && tag) nameTag(ctx, j.head, tag);
   if (marker) {
     // '나' 표시
     const top = { x: j.head.x, y: j.head.y - DIMS.headR - 34 };

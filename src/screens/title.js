@@ -21,14 +21,17 @@ function hero() {
   return canvas;
 }
 
-export function showTitle(root, { onStart }) {
+export function showTitle(root, { onStart, onOnline }) {
   const s = screen(root,
     el('div', { class: 'title-row' },
       hero(),
       el('div', { class: 'col' },
         el('h1', {}, '셔틀 비트'),
         el('p', { class: 'hint' }, '박자에 맞춰 탭하며 배드민턴 동작을 익혀요'),
-        button('시작하기', onStart, 'primary big'),
+        el('div', { class: 'row' },
+          button('혼자 하기', onStart, 'primary big'),
+          button('친구와 함께', onOnline, 'big'),
+        ),
         el('p', { class: 'hint small' }, '소리를 켜고(이어폰 권장) 해 주세요'),
       ),
     ),

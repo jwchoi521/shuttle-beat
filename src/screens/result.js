@@ -6,7 +6,7 @@ function motionLine(m) {
   return el('li', {}, el('b', {}, m.name), ` ${m.success}/${m.total} (${Math.round(m.rate * 100)}%)`);
 }
 
-export function showResult(root, { summary, mode, onAgain, onHome }) {
+export function showResult(root, { summary, mode, onAgain, onHome, againText = '다시 하기', homeText = '처음으로' }) {
   const section = screen(root,
     el('h2', { class: summary.won ? 'win' : 'lose' }, summary.won ? '이겼어요!' : '아쉽게 졌어요'),
     el('p', { class: 'score' }, `${mode === 'doubles' ? '우리' : '나'} ${summary.us} : ${summary.them} 상대`),
@@ -17,8 +17,8 @@ export function showResult(root, { summary, mode, onAgain, onHome }) {
       ),
       el('div', { class: 'col' },
         el('p', { class: 'comment' }, summary.comment),
-        button('다시 하기', onAgain, 'primary big'),
-        button('처음으로', onHome),
+        button(againText, onAgain, 'primary big'),
+        button(homeText, onHome),
       ),
     ),
   );
