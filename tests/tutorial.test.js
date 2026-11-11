@@ -63,3 +63,5 @@ test('이미 끝낸 동작도 다시 골라 연습할 수 있다', () => {
   assert.equal(t.target, 'smash');
   assert.equal(t.finished, false);
 });
+
+test('튜토리얼에서는 언더 클리어를 좋아로 받아도 다시 공격받지 않는다', () => assert.equal(createTutorial({ seed: 1 }).match.config.rally.pressureOnGood, false));

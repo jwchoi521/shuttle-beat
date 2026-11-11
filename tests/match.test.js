@@ -83,3 +83,39 @@ test('찬스에서 좋아면 힘없이 떠서 상대가 스매시·푸쉬로 공
     assert.equal(m.streak, 1);
   }
 });
+
+// 상대 스매시·푸쉬를 언더 클리어로 받을 차례까지 완벽으로 진행
+function toUnderClear(m) {
+  for (let i = 0; i < 500; i++) {
+    const s = m.pendingShot();
+    if (s.receiveMotion === 'underClear') return s;
+    m.resolvePlayer('perfect');
+  }
+  throw new Error('no under clear');
+}
+
+test('스매시·푸쉬를 언더 클리어 완벽으로 받으면 길게 걷어내 평소 랠리로', () => {
+  for (const seed of [3, 4, 5]) {
+    const m = createMatch({ seed }); m.start(0);
+    const s = toUnderClear(m);
+    m.resolvePlayer('perfect');
+    const ret = m.shots[m.shots.indexOf(s) + 1];
+    assert.equal(ret.flight, 'long'); assert.equal(ret.receiveMotion, 'highClear');
+  }
+});
+
+test('언더 클리어를 좋아로 받으면 짧게 떠서 상대가 다시 스매시·푸쉬로 공격(실점은 아님)', () => {
+  for (const seed of [3, 4, 5, 6]) {
+    const m = createMatch({ seed }); m.start(0);
+    const s = toUnderClear(m);
+    const before = { ...m.score };
+    m.resolvePlayer('good');
+    const ret = m.shots[m.shots.indexOf(s) + 1];
+    assert.ok(['mid', 'short'].includes(ret.flight), ret.flight);
+    assert.ok(['smash', 'push'].includes(ret.receiveMotion));
+    const again = m.shots[m.shots.indexOf(ret) + 1];
+    assert.ok(['smashDown', 'pushDown'].includes(again.flight));
+    assert.equal(again.receiveMotion, 'underClear');
+    assert.deepEqual(m.score, before);
+  }
+});

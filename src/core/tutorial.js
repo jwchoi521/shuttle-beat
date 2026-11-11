@@ -7,7 +7,7 @@ export const TUTORIAL_ORDER = ['highClear', 'underClear', 'smash', 'push'];
 export const TUTORIAL_CONFIG = {
   ...CONFIG,
   tempo: { startBpm: 80, perHitBpm: 0, perHitPerPointBpm: 0, perPointBpm: 0, maxBpm: 80 },
-  rally: { chanceStreak: 999 },
+  rally: { chanceStreak: 999, pressureOnGood: false },
   match: { targetPoints: 999 },
   shots: { ...CONFIG.shots, warmupHits: 0 },
 };

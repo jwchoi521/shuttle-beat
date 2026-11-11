@@ -87,6 +87,8 @@ class Match {
     else {
       // 찬스 결정타는 완벽일 때만. 좋아면 힘없이 떠서(중간·짧은 공) 상대가 스매시·푸쉬로 공격하고, 찬스는 사라진다.
       if (s.next?.winner && result !== 'perfect') this.#weakenChance(s);
+      // 스매시·푸쉬를 언더 클리어로 받을 때: 완벽이면 길게 걷어내고, 좋아면 짧게 떠서 상대가 다시 공격한다.
+      else if (this.config.rally.pressureOnGood && s.receiveMotion === 'underClear' && result !== 'perfect') s.next = { ...s.next, flight: this.#rng() < 0.5 ? 'mid' : 'short' };
       this.#hit(s);
     }
     return true;

@@ -4,7 +4,8 @@ export const CONFIG = {
   // 타격마다 perHitBpm + perHitPerPointBpm × (지금까지 난 총 점수)만큼, 랠리가 바뀔 때 기준은 perPointBpm × 총 점수만큼 빨라진다.
   tempo: { startBpm: 90, perHitBpm: 1.5, perHitPerPointBpm: 0.4, perPointBpm: 5, maxBpm: 160 },
   shots: { warmupHits: 2, mix: { long: 0.65, mid: 0.2, short: 0.15 } },
-  rally: { chanceStreak: 6 },
+  // chanceStreak: 찬스까지 연속 성공 수. pressureOnGood: 스매시·푸쉬를 언더 클리어 '좋아'로 받으면 짧게 떠서 다시 공격받음.
+  rally: { chanceStreak: 6, pressureOnGood: true },
   match: { targetPoints: 5 },
   doubles: { playerReceiveProb: 0.55, maxPartnerStreak: 2 },
   // 타이밍 보정: "똑 똑 똑 삑" 4박 마디를 bars번 들려주고, 매 마디 4번째(높은 삑)에만 탭한다.
