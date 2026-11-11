@@ -2,7 +2,7 @@
 import { STAGE } from './layout.js';
 
 // 궤적 높이(화면 px). 네트 테스트(tests/shuttle.test.js)가 통과하도록 정한 값.
-export const ARC = Object.freeze({ long: 250, mid: 200, short: 180, smashDown: 30, pushDown: 80 });
+export const ARC = Object.freeze({ long: 250, mid: 200, short: 180, smashDown: 30, pushDown: 0 });
 
 const STRAIGHT = new Set(['smashDown', 'pushDown']);
 

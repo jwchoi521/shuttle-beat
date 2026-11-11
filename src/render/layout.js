@@ -1,5 +1,5 @@
 // 코트 배치(화면 좌표, y는 아래로). 논리 화면 1600×900.
-export const STAGE = Object.freeze({ w: 1600, h: 900, floorY: 760, netX: 800, netTopY: 520, courtL: 100, courtR: 1500 });
+export const STAGE = Object.freeze({ w: 1600, h: 900, floorY: 760, netX: 800, netTopY: 520, courtL: 20, courtR: 1580 });
 
 // 선수 엉덩이 x 자리. 우리 편은 왼쪽, 상대 편은 오른쪽(좌우 대칭).
 export const SPOT_X = Object.freeze({

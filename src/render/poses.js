@@ -40,8 +40,9 @@ const UC1 = {
   back: P({ hipX: 30, hipY: 118, torso: 70, rUpper: 35, rFore: -55, racket: -95, oUpper: -100, oFore: -120, ...FWD1 }),
 };
 const UC_HIT = {
-  fore: P({ hipX: 75, hipY: 105, torso: 65, rUpper: -5, rFore: 20, racket: 70, oUpper: -150, oFore: -160, ...FWD_HIT }),
-  back: P({ hipX: 75, hipY: 105, torso: 65, rUpper: 30, rFore: 50, racket: 80, oUpper: -150, oFore: -160, ...FWD_HIT }),
+  // 타점은 앞쪽 낮은 곳(받아 올려 치는 순간). 라켓이 위로 올라가는 건 팔로스루에서.
+  fore: P({ hipX: 75, hipY: 105, torso: 65, rUpper: -10, rFore: 5, racket: 20, oUpper: -150, oFore: -160, ...FWD_HIT }),
+  back: P({ hipX: 75, hipY: 105, torso: 65, rUpper: 5, rFore: 15, racket: 25, oUpper: -150, oFore: -160, ...FWD_HIT }),
 };
 const UC_FOLLOW = {
   fore: P({ hipX: 70, hipY: 110, torso: 72, rUpper: 30, rFore: 70, racket: 110, oUpper: -140, oFore: -150, rFoot: [155, 0], oFoot: [70, 0] }),
