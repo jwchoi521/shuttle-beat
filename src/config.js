@@ -5,7 +5,7 @@ export const CONFIG = {
   tempo: { startBpm: 90, perHitBpm: 1.5, perHitPerPointBpm: 0.4, perPointBpm: 5, maxBpm: 160 },
   shots: { warmupHits: 2, mix: { long: 0.65, mid: 0.2, short: 0.15 } },
   rally: { chanceStreak: 6 },
-  match: { targetPoints: 3 },
+  match: { targetPoints: 5 },
   doubles: { playerReceiveProb: 0.55, maxPartnerStreak: 2 },
   // 타이밍 보정: "똑 똑 똑 삑" 4박 마디를 bars번 들려주고, 매 마디 4번째(높은 삑)에만 탭한다.
   // 클릭 간격의 절반(90BPM → 333ms)이 유효 범위(300ms)보다 커야 다른 박의 탭과 헷갈리지 않는다.

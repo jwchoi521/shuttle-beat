@@ -26,7 +26,7 @@ export function showTitle(root, { onStart, onOnline }) {
     el('div', { class: 'title-row' },
       hero(),
       el('div', { class: 'col' },
-        el('h1', {}, '셔틀 비트'),
+        el('h1', {}, '배드민턴', el('br'), '리듬 천국'),
         el('p', { class: 'hint' }, '박자에 맞춰 탭하며 배드민턴 동작을 익혀요'),
         el('div', { class: 'row' },
           button('혼자 하기', onStart, 'primary big'),

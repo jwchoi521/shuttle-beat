@@ -15,7 +15,7 @@ test('복식: 끝까지 진행되고 우리 편 공의 50~70%를 내가 받는�
     const us = m.shots.filter(s => teamOf(s.receiver) === 'us'); all += us.length; me += us.filter(s => s.receiver === 'me').length; }
   assert.ok(me / all >= 0.5 && me / all <= 0.7, String(me / all)); });
 test('복식 상대 서브는 번갈아', () => { const m = createMatch({ mode: 'doubles', seed: 1 }); m.start(0); play(m, () => 'miss');
-  assert.deepEqual(m.shots.filter(s => s.motion === 'serve').map(s => s.hitter), ['opp1', 'opp2', 'opp1']); });
+  assert.deepEqual(m.shots.filter(s => s.motion === 'serve').map(s => s.hitter), ['opp1', 'opp2', 'opp1', 'opp2', 'opp1']); });
 test('복식 결정타는 내 연속 성공 6번 뒤에만', () => { for (let seed = 1; seed <= 5; seed++) { const m = createMatch({ mode: 'doubles', seed }); m.start(0); play(m, () => 'good');
   assert.ok(m.shots.filter(s => s.hitter === 'partner').every(s => !s.winner));
   for (const w of m.shots.filter(s => s.winner)) assert.ok(m.shots.filter(s => s.rally === w.rally && s.hitter === 'me' && s.motion !== 'serve' && s.hitBeat < w.hitBeat).length >= 6); } });

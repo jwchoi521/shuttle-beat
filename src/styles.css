@@ -81,6 +81,7 @@ h2.lose { color: var(--blue); }
 
 @media (max-height: 430px) {
   .screen { gap: 8px; }
+  h1 { font-size: 52px; line-height: 1.1; }
   .hero { width: 140px; height: 175px; }
   .btn.big { min-height: 58px; font-size: 26px; }
   .hint { font-size: 19px; }

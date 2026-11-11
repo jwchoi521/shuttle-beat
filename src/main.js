@@ -116,7 +116,7 @@ function gameScreen({ sessionOptions, allowPause = true, extraButton = null, chi
       state.audio.setMuted(!state.audio.muted);
       muteBtn.textContent = state.audio.muted ? '🔇' : '🔊';
     });
-    if (import.meta.env.DEV || params.has('autoplay')) { window.__session = session; window.__audio = state.audio; }
+    if (import.meta.env.DEV || params.has('autoplay') || params.has('debug')) { window.__session = session; window.__audio = state.audio; }
     return () => { session.stop(); chips?.stop(); closePause?.(); wrap.remove(); };
   };
 }

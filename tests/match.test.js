@@ -5,13 +5,13 @@ import { MOTION_BEATS } from '../src/core/motions.js';
 import { CONFIG } from '../src/config.js';
 import { play } from './helpers.js';
 
-test('계속 실패하면 0:3, 박자가 정확히 맞는다', () => { const m = createMatch({ seed: 1 }); m.start(0); play(m, () => 'miss');
-  assert.deepEqual(m.score, { us: 0, them: 3 }); assert.equal(m.winner, 'them'); assert.equal(m.endBeat, 36);
-  assert.deepEqual(m.points.map(p => p.beat), [12, 24, 36]);
-  assert.deepEqual(m.shots.filter(s => s.motion === 'serve').map(s => [s.hitter, s.hitBeat]), [['opp1', 8], ['opp1', 20], ['opp1', 32]]);
-  assert.deepEqual(m.tempoEvents, [{ beat: 0, bpm: 90 }, { beat: 16, bpm: 95 }, { beat: 28, bpm: 100 }]); });
-test('계속 성공하면 3:0, 득점은 모두 찬스 결정타', () => { const m = createMatch({ seed: 2 }); m.start(0); play(m, () => 'good');
-  assert.deepEqual(m.score, { us: 3, them: 0 }); assert.ok(m.points.every(p => p.reason === 'winner'));
+test('5점 내기: 계속 실패하면 0:5, 박자가 정확히 맞는다', () => { const m = createMatch({ seed: 1 }); m.start(0); play(m, () => 'miss');
+  assert.deepEqual(m.score, { us: 0, them: 5 }); assert.equal(m.winner, 'them'); assert.equal(m.endBeat, 60);
+  assert.deepEqual(m.points.map(p => p.beat), [12, 24, 36, 48, 60]);
+  assert.deepEqual(m.shots.filter(s => s.motion === 'serve').map(s => [s.hitter, s.hitBeat]), [['opp1', 8], ['opp1', 20], ['opp1', 32], ['opp1', 44], ['opp1', 56]]);
+  assert.deepEqual(m.tempoEvents, [{ beat: 0, bpm: 90 }, { beat: 16, bpm: 95 }, { beat: 28, bpm: 100 }, { beat: 40, bpm: 105 }, { beat: 52, bpm: 110 }]); });
+test('계속 성공하면 5:0, 득점은 모두 찬스 결정타', () => { const m = createMatch({ seed: 2 }); m.start(0); play(m, () => 'good');
+  assert.deepEqual(m.score, { us: 5, them: 0 }); assert.ok(m.points.every(p => p.reason === 'winner'));
   for (const w of m.shots.filter(s => s.winner)) {
     const before = m.shots.filter(s => s.rally === w.rally && s.hitter === 'me' && s.motion !== 'serve' && s.hitBeat < w.hitBeat);
     assert.ok(before.length >= 6); assert.ok(['smash', 'push'].includes(w.motion)); assert.equal(w.result, 'whiff'); } });
@@ -43,6 +43,6 @@ test('점수가 날수록 타격마다 빨라지는 폭이 커진다', () => {
 test('같은 시드는 같은 경기', () => { const run = () => { const m = createMatch({ seed: 9 }); m.start(0); play(m, s => (s.id % 6 === 0 ? 'miss' : 'good')); return m.shots; };
   assert.deepEqual(run(), run()); });
 test('대기 공이 없으면 resolvePlayer는 false', () => { const m = createMatch({ seed: 1 }); m.start(0); play(m, () => 'miss');
-  assert.equal(m.resolvePlayer('good'), false); assert.deepEqual(m.score, { us: 0, them: 3 }); });
+  assert.equal(m.resolvePlayer('good'), false); assert.deepEqual(m.score, { us: 0, them: 5 }); });
 test('scoreAt은 박 기준', () => { const m = createMatch({ seed: 1 }); m.start(0); play(m, () => 'miss');
   assert.deepEqual(m.scoreAt(11.9), { us: 0, them: 0 }); assert.deepEqual(m.scoreAt(12), { us: 0, them: 1 }); });

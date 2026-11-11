@@ -27,6 +27,12 @@ function withAngle(shot, u, p0, p1, extra) {
   return { visible: true, x: a.x, y: a.y, angle: Math.atan2(b.y - a.y, b.x - a.x), falling: false, ...extra };
 }
 
+const IN_MARGIN = 45;
+function inCourt(x, usSide) {
+  const [lo, hi] = usSide ? [STAGE.courtL + IN_MARGIN, STAGE.netX - IN_MARGIN] : [STAGE.netX + IN_MARGIN, STAGE.courtR - IN_MARGIN];
+  return Math.max(lo, Math.min(hi, x));
+}
+
 export function shuttleState(match, beat, { contactAt }) {
   let shot = null;
   for (const s of match.shots) {
@@ -45,7 +51,9 @@ export function shuttleState(match, beat, { contactAt }) {
     if (next && beat >= next.hitBeat - 4) return { visible: false, x: 0, y: 0, angle: 0, falling: true };
     const t = Math.min(1, (beat - shot.receiveBeat) / 0.5);
     const dir = Math.sign(p1.x - p0.x) || 1;
-    return { visible: true, x: p1.x + dir * 60 * t, y: p1.y + (STAGE.floorY - p1.y) * t * t, angle: Math.PI / 2, falling: true };
+    // 못 받은 공은 언제나 받는 사람 쪽 코트 라인 안(IN)에 떨어진다.
+    const landX = inCourt(p1.x + dir * 60, p1.x < STAGE.netX);
+    return { visible: true, x: p1.x + (landX - p1.x) * t, y: p1.y + (STAGE.floorY - p1.y) * t * t, angle: Math.PI / 2, falling: true };
   }
   // 판정 대기: 같은 궤적으로 최대 0.5박 더 날아간다.
   return withAngle(shot, Math.min(u, 1 + 0.5 / dur), p0, p1);

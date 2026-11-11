@@ -1,5 +1,6 @@
 // 준비 화면: 손잡이, 경기 방식, 타이밍 보정, 경기 시작.
 import { el, button, screen } from './ui.js';
+import { CONFIG } from '../config.js';
 
 function toggle(options, value, onPick) {
   const wrap = el('div', { class: 'toggle', role: 'group' });
@@ -31,7 +32,7 @@ export function showSetup(root, { settings, onChange, onCalibrate, onPractice, o
         el('div', { class: 'field' },
           el('span', { class: 'label' }, '경기'),
           toggle([['singles', '1대1'], ['doubles', '2대2']], s.mode, (v) => { s = { ...s, mode: v }; onChange(s); render(); }),
-          el('span', { class: 'legend' }, '3점 먼저 내면 승리'),
+          el('span', { class: 'legend' }, `${CONFIG.match.targetPoints}점 먼저 내면 승리`),
         ),
       ),
       el('div', { class: 'row' },
