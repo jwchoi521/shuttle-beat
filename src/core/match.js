@@ -113,7 +113,8 @@ class Match {
     this.#chance = { us: false, them: false };
     this.#runs = { us: { who: null, n: 0 }, them: { who: null, n: 0 } };
     const t = this.config.tempo;
-    const points = this.points.length;
+    // 템포 기준 점수: 앞선 팀의 점수
+    const points = Math.max(this.score.us, this.score.them);
     // 사람끼리 경기는 versus 규칙: 타격마다 빨라지는 폭은 maxPerHitBpm까지만 커지고, 최고 템포가 점수마다 조금씩 오른다.
     const versus = this.humans.size > 1 ? t.versus : null;
     this.#maxBpm = versus ? (versus.maxBpm ?? t.maxBpm) + (versus.maxBpmPerPoint ?? 0) * points : t.maxBpm;

@@ -128,17 +128,24 @@ test('steer로 하이 클리어의 공 종류를 정할 수 있다(튜토리얼�
   assert.equal(s.receiveMotion, 'push');
 });
 
-// 랠리마다 템포 이벤트를 모은다(첫 이벤트는 랠리 시작 기준 템포).
+// 랠리 i가 시작할 때 앞선 팀의 점수(템포 기준)
+function highAt(m, i) {
+  const c = { us: 0, them: 0 };
+  for (const p of m.points.slice(0, i)) c[p.team]++;
+  return Math.max(c.us, c.them);
+}
+
+// 랠리마다 템포 이벤트를 모은다(첫 이벤트는 랠리 시작 기준 템포). high는 그 랠리 시작 때 앞선 팀의 점수.
 function tempoByRally(m) {
   const serves = m.shots.filter((s) => s.motion === 'serve');
   return serves.map((sv, i) => {
-    const from = sv.hitBeat - CONFIG.flow.beatsPerBar;
+    const from = i === 0 ? 0 : sv.hitBeat - CONFIG.flow.beatsPerBar;
     const to = serves[i + 1] ? serves[i + 1].hitBeat - CONFIG.flow.beatsPerBar : Infinity;
-    return { points: i, bpms: m.tempoEvents.filter((e) => e.beat >= from && e.beat < to).map((e) => e.bpm) };
+    return { high: highAt(m, i), bpms: m.tempoEvents.filter((e) => e.beat >= from && e.beat < to).map((e) => e.bpm) };
   });
 }
 
-test('사람끼리: 타격마다 빨라지는 폭은 점수마다 커지다가 최대 4BPM에서 멈추고, 최고 템포 상한은 점수가 날수록 조금씩 오른다', () => {
+test('사람끼리: 타격마다 빨라지는 폭은 앞선 팀 점수마다 커지다가 최대 4BPM에서 멈추고, 최고 템포 상한도 앞선 팀 점수마다 오른다', () => {
   const t = { ...CONFIG.tempo, maxBpm: 300, versus: { ...CONFIG.tempo.versus, maxBpm: 110 } };
   const config = { ...CONFIG, tempo: t };
   let raised = false;
@@ -146,30 +153,30 @@ test('사람끼리: 타격마다 빨라지는 폭은 점수마다 커지다가 �
   for (let seed = 1; seed <= 4; seed++) {
     const m = createMatch({ seed, humans: ['me', 'opp1'], config }); m.start(0);
     playAll(m, (s) => (s.power ? 'good' : 'perfect'));
-    for (const { points, bpms } of tempoByRally(m)) {
-      const cap = t.versus.maxBpm + t.versus.maxBpmPerPoint * points;
+    for (const { high, bpms } of tempoByRally(m)) {
+      const cap = t.versus.maxBpm + t.versus.maxBpmPerPoint * high;
       assert.ok(bpms.every((b) => b <= cap), `cap ${cap}: ${bpms}`);
-      const step = Math.min(t.versus.maxPerHitBpm, t.perHitBpm + t.perHitPerPointBpm * points);
-      for (let i = 1; i < bpms.length; i++) if (bpms[i] < cap) assert.ok(Math.abs(bpms[i] - bpms[i - 1] - step) < 1e-9, `points ${points}: ${bpms}`);
-      if (points >= 6) capped = true;
+      const step = Math.min(t.versus.maxPerHitBpm, t.perHitBpm + t.perHitPerPointBpm * high);
+      for (let i = 1; i < bpms.length; i++) if (bpms[i] < cap) assert.ok(Math.abs(bpms[i] - bpms[i - 1] - step) < 1e-9, `high ${high}: ${bpms}`);
+      if (high >= 3) capped = true;
       if (bpms.some((b) => b > t.versus.maxBpm)) raised = true;
     }
   }
   assert.ok(raised);
-  assert.ok(capped); // 6점부터는 2 + 0.4 × 6 = 4.4지만 4로 제한되는 랠리까지 확인
+  assert.ok(capped); // 앞선 팀 3점부터는 2 + 0.8 × 3 = 4.4지만 4로 제한되는 랠리까지 확인
   assert.equal(t.versus.maxPerHitBpm, 4);
 });
 
-test('컴퓨터 상대: 점수가 날수록 타격마다 빨라지는 폭이 커지고, 상한은 혼자 하기 최고 템포(사람끼리 상한과 따로)', () => {
-  const t = { ...CONFIG.tempo, maxBpm: 110, versus: { ...CONFIG.tempo.versus, maxBpm: 95 } };
+test('컴퓨터 상대: 앞선 팀 점수가 날수록 타격마다 빨라지는 폭이 커지고, 상한은 혼자 하기 최고 템포(사람끼리 상한과 따로)', () => {
+  const t = { ...CONFIG.tempo, maxBpm: 200, versus: { ...CONFIG.tempo.versus, maxBpm: 95 } };
   const m = createMatch({ seed: 2, config: { ...CONFIG, tempo: t } }); m.start(0);
   playAll(m, (s) => (s.id % 9 === 0 ? 'miss' : 'perfect'));
   const rallies = tempoByRally(m);
   assert.ok(m.tempoEvents.every((e) => e.bpm <= t.maxBpm));
   assert.ok(m.tempoEvents.some((e) => e.bpm > t.versus.maxBpm));
-  const later = rallies.find((r) => r.points > 0 && r.bpms.length > 2 && r.bpms[2] < t.maxBpm);
+  const later = rallies.find((r) => r.high > 0 && r.bpms.length > 2 && r.bpms[2] < t.maxBpm);
   assert.ok(later);
-  assert.ok(Math.abs(later.bpms[2] - later.bpms[1] - (t.perHitBpm + t.perHitPerPointBpm * later.points)) < 1e-9);
+  assert.ok(Math.abs(later.bpms[2] - later.bpms[1] - (t.perHitBpm + t.perHitPerPointBpm * later.high)) < 1e-9);
 });
 
 test('사람끼리: 다른 사람 화면이 미리 그린 공(완벽 가정)이, 완벽이든 좋아든 실제 공과 같다', () => {
@@ -213,14 +220,20 @@ test('사람끼리: 찬스 공격을 좋아로 치면 같은 공이 보통 스�
   assert.ok(checked > 3);
 });
 
-test('랠리 시작 템포: 혼자 하기는 점수마다 10BPM, 사람끼리는 5BPM씩 오른다', () => {
-  const starts = (m) => tempoByRally(m).map(({ points }) => points).map((p) => m.tempoEvents.find((e) => e.beat === rallyStartBeat(m, p)).bpm);
-  const rallyStartBeat = (m, p) => (p === 0 ? 0 : m.shots.filter((s) => s.motion === 'serve')[p].hitBeat - CONFIG.flow.beatsPerBar);
+test('랠리 시작 템포는 앞선 팀 점수 기준: 혼자 하기는 1점마다 20BPM, 사람끼리는 10BPM', () => {
+  const starts = (m) => tempoByRally(m).map((r) => [r.high, r.bpms[0]]);
+  // 앞선 팀이 실패해서 점수가 번갈아 난다(같으면 계속 친다, 강타는 못 막음)
+  const alternate = (m) => (s) => {
+    const mine = teamOf(s.receiver), other = mine === 'us' ? 'them' : 'us';
+    if (m.score[mine] > m.score[other]) return 'miss';
+    return s.power ? 'good' : 'perfect';
+  };
   const solo = createMatch({ seed: 4 }); solo.start(0);
-  playAll(solo, (s) => (s.id % 5 === 0 ? 'miss' : 'perfect'));
-  starts(solo).forEach((bpm, p) => assert.equal(bpm, 90 + 10 * p));
+  playAll(solo, (s) => (s.receiver === 'me' && solo.score.us > solo.score.them ? 'miss' : 'perfect'));
+  for (const [high, bpm] of starts(solo)) assert.equal(bpm, 90 + 20 * high);
   const vs = createMatch({ seed: 4, humans: ['me', 'opp1'] }); vs.start(0);
-  playAll(vs, (s) => (s.power || s.id % 5 === 0 ? 'miss' : 'perfect'));
-  starts(vs).forEach((bpm, p) => assert.equal(bpm, 90 + 5 * p));
-  assert.ok(solo.points.length >= 5 && vs.points.length >= 5);
+  playAll(vs, alternate(vs));
+  for (const [high, bpm] of starts(vs)) assert.equal(bpm, 90 + 10 * high);
+  // 두 팀이 번갈아 득점한 경기라야 '합'과 '앞선 팀'이 갈린다
+  assert.ok(starts(solo).some(([high], i) => high < i) && starts(vs).some(([high], i) => high < i));
 });

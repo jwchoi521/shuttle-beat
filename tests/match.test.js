@@ -9,7 +9,7 @@ test('5점 내기: 계속 실패하면 0:5, 박자가 정확히 맞는다', () =
   assert.deepEqual(m.score, { us: 0, them: 5 }); assert.equal(m.winner, 'them'); assert.equal(m.endBeat, 60);
   assert.deepEqual(m.points.map(p => p.beat), [12, 24, 36, 48, 60]);
   assert.deepEqual(m.shots.filter(s => s.motion === 'serve').map(s => [s.hitter, s.hitBeat]), [['opp1', 8], ['opp1', 20], ['opp1', 32], ['opp1', 44], ['opp1', 56]]);
-  assert.deepEqual(m.tempoEvents, [{ beat: 0, bpm: 90 }, { beat: 16, bpm: 100 }, { beat: 28, bpm: 110 }, { beat: 40, bpm: 120 }, { beat: 52, bpm: 130 }]); });
+  assert.deepEqual(m.tempoEvents, [{ beat: 0, bpm: 90 }, { beat: 16, bpm: 110 }, { beat: 28, bpm: 130 }, { beat: 40, bpm: 150 }, { beat: 52, bpm: 170 }]); });
 test('계속 성공하면 5:0, 득점은 모두 찬스 결정타', () => { const m = createMatch({ seed: 2 }); m.start(0); play(m, () => 'perfect');
   assert.deepEqual(m.score, { us: 5, them: 0 }); assert.ok(m.points.every(p => p.reason === 'winner'));
   for (const w of m.shots.filter(s => s.winner)) {
@@ -36,9 +36,10 @@ test('템포: 타격 1박 뒤 +2, 혼자 하기 최대 240', () => { const m = c
 test('점수가 날수록 타격마다 빨라지는 폭이 커진다', () => {
   const m = createMatch({ seed: 6 }); m.start(0);
   play(m, (s) => (s.rally <= 2 ? 'miss' : 'perfect'));
-  const i = m.tempoEvents.findIndex((e) => e.bpm === 110);
+  // 0:2(앞선 팀 2점)에서 시작 130, 타격마다 2 + 0.8 × 2 = 3.6
+  const i = m.tempoEvents.findIndex((e) => e.bpm === 130);
   assert.ok(i > 0);
-  assert.ok(Math.abs(m.tempoEvents[i + 1].bpm - 112.8) < 1e-9, String(m.tempoEvents[i + 1].bpm));
+  assert.ok(Math.abs(m.tempoEvents[i + 1].bpm - 133.6) < 1e-9, String(m.tempoEvents[i + 1].bpm));
 });
 test('같은 시드는 같은 경기', () => { const run = () => { const m = createMatch({ seed: 9 }); m.start(0); play(m, s => (s.id % 6 === 0 ? 'miss' : 'perfect')); return m.shots; };
   assert.deepEqual(run(), run()); });
@@ -122,7 +123,7 @@ test('언더 클리어를 좋아로 받으면 짧게 떠서 상대가 다시 스
 
 test('최고 템포에서도 판정 구간(반 박)이 좋아 범위보다 넓다(혼자 하기 240, 사람끼리 마지막 점수 상한)', async () => {
   const { nearWindowMs, goodWindowMs } = await import('../src/core/judge.js');
-  const lastPoint = 2 * (CONFIG.match.targetPoints - 1);
+  const lastPoint = CONFIG.match.targetPoints - 1; // 앞선 팀 점수 기준
   const v = CONFIG.tempo.versus;
   assert.equal(CONFIG.tempo.maxBpm, 240);
   for (const top of [CONFIG.tempo.maxBpm, v.maxBpm + v.maxBpmPerPoint * lastPoint]) {
