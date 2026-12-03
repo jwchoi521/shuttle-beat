@@ -212,3 +212,15 @@ test('사람끼리: 찬스 공격을 좋아로 치면 같은 공이 보통 스�
   }
   assert.ok(checked > 3);
 });
+
+test('랠리 시작 템포: 혼자 하기는 점수마다 10BPM, 사람끼리는 5BPM씩 오른다', () => {
+  const starts = (m) => tempoByRally(m).map(({ points }) => points).map((p) => m.tempoEvents.find((e) => e.beat === rallyStartBeat(m, p)).bpm);
+  const rallyStartBeat = (m, p) => (p === 0 ? 0 : m.shots.filter((s) => s.motion === 'serve')[p].hitBeat - CONFIG.flow.beatsPerBar);
+  const solo = createMatch({ seed: 4 }); solo.start(0);
+  playAll(solo, (s) => (s.id % 5 === 0 ? 'miss' : 'perfect'));
+  starts(solo).forEach((bpm, p) => assert.equal(bpm, 90 + 10 * p));
+  const vs = createMatch({ seed: 4, humans: ['me', 'opp1'] }); vs.start(0);
+  playAll(vs, (s) => (s.power || s.id % 5 === 0 ? 'miss' : 'perfect'));
+  starts(vs).forEach((bpm, p) => assert.equal(bpm, 90 + 5 * p));
+  assert.ok(solo.points.length >= 5 && vs.points.length >= 5);
+});
