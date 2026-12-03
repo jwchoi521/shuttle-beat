@@ -116,7 +116,7 @@ class Match {
     const points = this.points.length;
     // 사람끼리 경기는 versus 규칙: 타격마다 빨라지는 폭은 maxPerHitBpm까지만 커지고, 최고 템포가 점수마다 조금씩 오른다.
     const versus = this.humans.size > 1 ? t.versus : null;
-    this.#maxBpm = t.maxBpm + (versus?.maxBpmPerPoint ?? 0) * points;
+    this.#maxBpm = versus ? (versus.maxBpm ?? t.maxBpm) + (versus.maxBpmPerPoint ?? 0) * points : t.maxBpm;
     this.#base = Math.min(this.#maxBpm, t.startBpm + t.perPointBpm * points);
     this.#perHit = Math.min(versus?.maxPerHitBpm ?? Infinity, t.perHitBpm + (t.perHitPerPointBpm ?? 0) * points);
     this.tempoEvents.push({ beat: tempoBeat, bpm: this.#base });

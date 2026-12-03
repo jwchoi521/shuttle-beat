@@ -3,10 +3,16 @@ export function nearWindowMs(bpm, judgeCfg) {
   return (judgeCfg.nearBeats * 60000) / bpm;
 }
 
+// 좋아 범위: 보통은 goodMs, 빠른 템포에서는 박자의 goodBeats까지만.
+export function goodWindowMs(bpm, judgeCfg) {
+  return Math.min(judgeCfg.goodMs, ((judgeCfg.goodBeats ?? Infinity) * 60000) / bpm);
+}
+
 export function judgeTap(offsetMs, nearMs, judgeCfg) {
   const a = Math.abs(offsetMs);
+  const bpm = (judgeCfg.nearBeats * 60000) / nearMs;
   if (a <= judgeCfg.perfectMs) return 'perfect';
-  if (a <= judgeCfg.goodMs) return 'good';
+  if (a <= goodWindowMs(bpm, judgeCfg)) return 'good';
   if (a <= nearMs) return offsetMs < 0 ? 'early' : 'late';
   return null;
 }

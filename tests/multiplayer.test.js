@@ -139,7 +139,7 @@ function tempoByRally(m) {
 }
 
 test('사람끼리: 타격마다 빨라지는 폭은 점수마다 커지다가 최대 4BPM에서 멈추고, 최고 템포 상한은 점수가 날수록 조금씩 오른다', () => {
-  const t = { ...CONFIG.tempo, maxBpm: 110 };
+  const t = { ...CONFIG.tempo, maxBpm: 300, versus: { ...CONFIG.tempo.versus, maxBpm: 110 } };
   const config = { ...CONFIG, tempo: t };
   let raised = false;
   let capped = false;
@@ -147,12 +147,12 @@ test('사람끼리: 타격마다 빨라지는 폭은 점수마다 커지다가 �
     const m = createMatch({ seed, humans: ['me', 'opp1'], config }); m.start(0);
     playAll(m, (s) => (s.power ? 'good' : 'perfect'));
     for (const { points, bpms } of tempoByRally(m)) {
-      const cap = t.maxBpm + t.versus.maxBpmPerPoint * points;
+      const cap = t.versus.maxBpm + t.versus.maxBpmPerPoint * points;
       assert.ok(bpms.every((b) => b <= cap), `cap ${cap}: ${bpms}`);
       const step = Math.min(t.versus.maxPerHitBpm, t.perHitBpm + t.perHitPerPointBpm * points);
       for (let i = 1; i < bpms.length; i++) if (bpms[i] < cap) assert.ok(Math.abs(bpms[i] - bpms[i - 1] - step) < 1e-9, `points ${points}: ${bpms}`);
       if (points >= 6) capped = true;
-      if (bpms.some((b) => b > t.maxBpm)) raised = true;
+      if (bpms.some((b) => b > t.versus.maxBpm)) raised = true;
     }
   }
   assert.ok(raised);
@@ -160,12 +160,13 @@ test('사람끼리: 타격마다 빨라지는 폭은 점수마다 커지다가 �
   assert.equal(t.versus.maxPerHitBpm, 4);
 });
 
-test('컴퓨터 상대: 점수가 날수록 타격마다 빨라지는 폭이 커지고, 상한은 그대로', () => {
-  const t = { ...CONFIG.tempo, maxBpm: 110 };
+test('컴퓨터 상대: 점수가 날수록 타격마다 빨라지는 폭이 커지고, 상한은 혼자 하기 최고 템포(사람끼리 상한과 따로)', () => {
+  const t = { ...CONFIG.tempo, maxBpm: 110, versus: { ...CONFIG.tempo.versus, maxBpm: 95 } };
   const m = createMatch({ seed: 2, config: { ...CONFIG, tempo: t } }); m.start(0);
   playAll(m, (s) => (s.id % 9 === 0 ? 'miss' : 'perfect'));
   const rallies = tempoByRally(m);
   assert.ok(m.tempoEvents.every((e) => e.bpm <= t.maxBpm));
+  assert.ok(m.tempoEvents.some((e) => e.bpm > t.versus.maxBpm));
   const later = rallies.find((r) => r.points > 0 && r.bpms.length > 2 && r.bpms[2] < t.maxBpm);
   assert.ok(later);
   assert.ok(Math.abs(later.bpms[2] - later.bpms[1] - (t.perHitBpm + t.perHitPerPointBpm * later.points)) < 1e-9);

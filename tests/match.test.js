@@ -29,10 +29,10 @@ test('랠리 처음 두 타구는 길게', () => { const m = createMatch({ seed:
   for (let r = 1; r <= m.shots.at(-1).rally; r++) assert.ok(m.shots.filter(s => s.rally === r && s.motion !== 'serve').slice(0, 2).every(s => s.flight === 'long')); });
 test('비행 박 수와 팀 교대', () => { const m = createMatch({ seed: 5 }); m.start(0); play(m, s => (s.id % 4 === 0 ? 'miss' : 'perfect'));
   for (const s of m.shots) { assert.equal(s.receiveBeat - s.hitBeat, MOTION_BEATS[s.receiveMotion]); assert.notEqual(teamOf(s.receiver), s.team); } });
-test('템포: 타격 1박 뒤 +2, 최대 180', () => { const m = createMatch({ seed: 3 }); m.start(0); play(m, () => 'perfect');
+test('템포: 타격 1박 뒤 +2, 혼자 하기 최대 240', () => { const m = createMatch({ seed: 3 }); m.start(0); play(m, () => 'perfect');
   assert.deepEqual(m.tempoEvents.slice(0, 2), [{ beat: 0, bpm: 90 }, { beat: 13, bpm: 92 }]);
   const cfg = { ...CONFIG, tempo: { ...CONFIG.tempo, perHitBpm: 10 } }; const f = createMatch({ seed: 3, config: cfg }); f.start(0); play(f, () => 'perfect');
-  assert.ok(f.tempoEvents.every(e => e.bpm <= 180)); assert.ok(f.tempoEvents.some(e => e.bpm === 180)); });
+  assert.ok(f.tempoEvents.every(e => e.bpm <= 240)); assert.ok(f.tempoEvents.some(e => e.bpm === 240)); });
 test('점수가 날수록 타격마다 빨라지는 폭이 커진다', () => {
   const m = createMatch({ seed: 6 }); m.start(0);
   play(m, (s) => (s.rally <= 2 ? 'miss' : 'perfect'));
@@ -120,10 +120,14 @@ test('언더 클리어를 좋아로 받으면 짧게 떠서 상대가 다시 스
   }
 });
 
-test('최고 템포에서도 판정 구간(반 박)이 좋아 범위보다 넓다(사람끼리 경기의 마지막 점수 상한 포함)', () => {
+test('최고 템포에서도 판정 구간(반 박)이 좋아 범위보다 넓다(혼자 하기 240, 사람끼리 마지막 점수 상한)', async () => {
+  const { nearWindowMs, goodWindowMs } = await import('../src/core/judge.js');
   const lastPoint = 2 * (CONFIG.match.targetPoints - 1);
-  const top = CONFIG.tempo.maxBpm + CONFIG.tempo.versus.maxBpmPerPoint * lastPoint;
-  assert.ok((CONFIG.judge.nearBeats * 60000) / top > CONFIG.judge.goodMs + 20);
+  const v = CONFIG.tempo.versus;
+  assert.equal(CONFIG.tempo.maxBpm, 240);
+  for (const top of [CONFIG.tempo.maxBpm, v.maxBpm + v.maxBpmPerPoint * lastPoint]) {
+    assert.ok(nearWindowMs(top, CONFIG.judge) > goodWindowMs(top, CONFIG.judge) + 20, `top ${top}`);
+  }
 });
 
 test('찬스까지 세는 연속 기록은 완벽만 센다(좋아는 세지 않지만 기록을 없애지도 않음)', () => {
