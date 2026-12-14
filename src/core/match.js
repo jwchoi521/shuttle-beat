@@ -9,7 +9,7 @@ import { MOTION_BEATS, receiveMotionFor, flightsFrom } from './motions.js';
 
 const TEAM = { me: 'us', partner: 'us', opp1: 'them', opp2: 'them' };
 const SLOTS = { us: ['me', 'partner'], them: ['opp1', 'opp2'] };
-const MOTIONS = ['highClear', 'smash', 'underClear', 'push'];
+const MOTIONS = ['highClear', 'smash', 'underClear', 'push', 'hairpin'];
 
 export function teamOf(id) {
   return TEAM[id];
@@ -174,9 +174,10 @@ class Match {
     // 사람끼리는 '좋아'여도 공이 바뀌지 않는다: 치는 사람의 판정을 받는 사람 휴대폰이 제때 알 수 없어서,
     // 다른 사람 화면은 언제나 이 계획대로 미리 그린다.
     const versus = this.humans.size > 1;
-    // 혼자 할 때 '좋아'로 칠 때 힘없이 뜨는 공의 종류도 미리 정해 둔다.
-    const weak = !versus && (attack || (this.config.rally.pressureOnGood && motion === 'underClear'));
-    return weak ? { flight, receiver, winner, power, weakFlight: this.#rng() < 0.5 ? 'mid' : 'short' } : { flight, receiver, winner, power };
+    // 혼자 할 때 '좋아'로 칠 때 힘없이 뜨는 공의 종류도 미리 정해 둔다. 헤어핀은 살짝 떠서 상대가 푸쉬(short).
+    const weak = !versus && (attack || (this.config.rally.pressureOnGood && (motion === 'underClear' || motion === 'hairpin')));
+    if (!weak) return { flight, receiver, winner, power };
+    return { flight, receiver, winner, power, weakFlight: motion === 'hairpin' ? 'short' : this.#rng() < 0.5 ? 'mid' : 'short' };
   }
 
   #makeShot({ hitter, motion, hitBeat, flight, receiver, winner, power }) {
@@ -227,16 +228,19 @@ class Match {
   }
 
   #flight(motion, team, hitNo) {
+    if (motion === 'hairpin') return this.#rng() < this.config.shots.hairpinRepeat ? 'net' : 'netLift';
     if (motion !== 'highClear') return flightsFrom(motion)[0];
     const steered = this.#steer?.({ team, motion, hitNo });
     if (steered) return steered;
     if (hitNo <= this.config.shots.warmupHits) return 'long';
     if (this.#chance[otherTeam(team)]) return this.#rng() < 0.5 ? 'mid' : 'short';
-    const r = this.#rng();
-    const mix = this.config.shots.mix;
-    if (r < mix.long) return 'long';
-    if (r < mix.long + mix.mid) return 'mid';
-    return 'short';
+    // 네 값을 합으로 나눈 비율로 쓴다(합이 1이 아니어도 된다).
+    const { long, mid, short, drop } = this.config.shots.mix;
+    const r = this.#rng() * (long + mid + short + drop);
+    if (r < long) return 'long';
+    if (r < long + mid) return 'mid';
+    if (r < long + mid + short) return 'short';
+    return 'drop';
   }
 
   #score(team, beat, reason) {

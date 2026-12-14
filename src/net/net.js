@@ -82,6 +82,7 @@ export function connectNet() {
     start: async () => (await request({ t: 'start' })) ?? { error: '응답이 없어요' },
     leave,
     sendJudgment: (shotId, result) => send({ t: 'judgment', shotId, result }),
+    away: (isAway) => send({ t: 'away', away: isAway }),
     on(event, fn) {
       handlers[event].add(fn);
       return () => handlers[event].delete(fn);

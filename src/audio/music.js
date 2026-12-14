@@ -15,19 +15,32 @@ const LEAD = [0, 2, 1, 3, 2, 1, 3, 4];
 export const CHORD_BPM = 100;
 export const LEAD_BPM = 115;
 
-export function musicEvents(fromBeat, toBeat, bpmAt) {
+// 음악 위상(0 또는 0.5): 공 기록의 친 박·받을 박 중 beat 이하인 마지막 값의 소수부.
+// 헤어핀 HIT 박부터 반 박 밀리고, 서브(마디 첫 박)나 다음 헤어핀에서 제자리로 돌아온다.
+export function musicPhaseAt(shots, beat) {
+  let last = 0;
+  for (const s of shots) {
+    if (s.hitBeat > beat) break;
+    last = s.receiveBeat <= beat ? s.receiveBeat : s.hitBeat;
+  }
+  return last - Math.floor(last);
+}
+
+// phaseAt(beat): 그 박의 음악 위상. 음악 박 m = beat - 위상으로 패턴을 고르고, 이벤트는 경기 박에 둔다.
+export function musicEvents(fromBeat, toBeat, bpmAt, phaseAt = () => 0) {
   const out = [];
   for (let i = Math.ceil(fromBeat * 2); i / 2 < toBeat; i++) {
     const beat = i / 2;
     if (beat < fromBeat) continue;
-    const bar = Math.floor(beat / 4);
-    const pos = beat - bar * 4;
+    const m = beat - phaseAt(beat);
+    const bar = Math.floor(m / 4);
+    const pos = m - bar * 4;
     const { root, chord } = PROG[((bar % 8) + 8) % 8];
     const bpm = bpmAt(beat);
     if (pos === 0 || pos === 2) out.push({ beat, voice: 'kick', durBeats: 0.5, vel: 1 });
     if (pos === 1 || pos === 3) out.push({ beat, voice: 'snare', durBeats: 0.5, vel: 0.9 });
-    out.push({ beat, voice: 'hat', durBeats: 0.25, vel: Number.isInteger(beat) ? 0.6 : 0.9 });
-    out.push({ beat, voice: 'bass', midi: root + (Number.isInteger(beat) ? 0 : 12), durBeats: 0.45, vel: 0.8 });
+    out.push({ beat, voice: 'hat', durBeats: 0.25, vel: Number.isInteger(m) ? 0.6 : 0.9 });
+    out.push({ beat, voice: 'bass', midi: root + (Number.isInteger(m) ? 0 : 12), durBeats: 0.45, vel: 0.8 });
     if (bpm >= CHORD_BPM && (pos === 0 || pos === 2)) out.push({ beat, voice: 'chord', midis: chord, durBeats: 1.5, vel: 0.5 });
     if (bpm >= LEAD_BPM) {
       const step = LEAD[Math.round(pos * 2)];

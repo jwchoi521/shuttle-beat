@@ -2,6 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMatch } from '../src/core/match.js';
 import { perspective, perspectiveMap } from '../src/core/perspective.js';
+import { hairpinConfig } from './helpers.js';
+
+test('미리 그린 헤어핀 공(projected)의 박은 실제 공과 같다', () => {
+  const m = createMatch({ seed: 1, config: hairpinConfig(), humans: ['me', 'opp1'] }); m.start(0); m.resolvePlayer('perfect', 'me');
+  const proj = perspective(m, 'me').shots.at(-1);
+  assert.equal(proj.projected, true); assert.equal(proj.receiveBeat, 15);
+  m.resolvePlayer('perfect', 'opp1'); assert.equal(m.shots.at(-1).receiveBeat, proj.receiveBeat); });
 
 test('자리 바꾸기 표: 보는 사람이 me, 같은 팀이 partner, 상대 팀이 opp1·opp2', () => {
   assert.deepEqual(perspectiveMap('me'), { ids: { me: 'me', partner: 'partner', opp1: 'opp1', opp2: 'opp2' }, teams: { us: 'us', them: 'them' } });

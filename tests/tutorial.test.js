@@ -2,12 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTutorial, TUTORIAL_ORDER } from '../src/core/tutorial.js';
 
-test('튜토리얼 순서는 하이 클리어 → 언더 클리어 → 스매시 → 푸쉬', () => assert.deepEqual(TUTORIAL_ORDER, ['highClear', 'underClear', 'smash', 'push']));
+test('튜토리얼 순서는 하이 클리어 → 언더 클리어 → 스매시 → 푸쉬 → 헤어핀', () => assert.deepEqual(TUTORIAL_ORDER, ['highClear', 'underClear', 'smash', 'push', 'hairpin']));
 
-test('계속 성공하면 네 동작을 차례로 한 번씩 하고 끝난다', () => {
+test('계속 성공하면 다섯 동작을 차례로 한 번씩 하고 끝난다', () => {
   const t = createTutorial({ seed: 3 });
   const seen = [];
-  for (let i = 0; i < 60 && !t.finished; i++) {
+  for (let i = 0; i < 100 && !t.finished; i++) {
     const s = t.match.pendingShot();
     if (s.receiveMotion === t.target) seen.push(s.receiveMotion);
     t.match.resolvePlayer('good');
@@ -38,7 +38,7 @@ test('튜토리얼은 느린 고정 템포이고 점수로 끝나지 않는다',
 });
 
 test('원하는 동작을 골라 바로 연습할 수 있고, 끝내면 남은 동작으로 이어진다', () => {
-  for (const pick of ['push', 'smash', 'underClear']) {
+  for (const pick of ['push', 'smash', 'underClear', 'hairpin']) {
     const t = createTutorial({ seed: 7 });
     t.select(pick);
     assert.equal(t.target, pick);

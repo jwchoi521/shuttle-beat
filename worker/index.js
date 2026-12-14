@@ -99,6 +99,7 @@ export class Room {
       else if (m.t === 'ready') this.rooms.setReady(id, m.ready !== false);
       else if (m.t === 'start') send({ t: 'ack', id: m.id, ...this.rooms.start(id) });
       else if (m.t === 'judgment') this.rooms.judgment(id, m);
+      else if (m.t === 'away') this.rooms.away(id, m.away !== false);
       else if (m.t === 'leave') { gone(); try { ws.close(1000, 'leave'); } catch { /* 이미 닫힘 */ } }
     });
     ws.addEventListener('close', gone);

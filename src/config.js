@@ -6,8 +6,10 @@ export const CONFIG = {
   // 타격마다 perHitBpm + perHitPerPointBpm × 기준 점수만큼, 랠리가 바뀔 때 기준은 perPointBpm × 기준 점수만큼 빨라진다.
   // perPointBpm·maxBpm은 혼자 하기 값(사람끼리는 versus 값).
   // 사람끼리(versus): 타격마다 빨라지는 폭은 똑같이 커지되 maxPerHitBpm까지만, 최고 템포는 maxBpm에서 점수마다 maxBpmPerPoint씩 오른다.
-  tempo: { startBpm: 90, perHitBpm: 2, perHitPerPointBpm: 0.8, perPointBpm: 20, maxBpm: 240, versus: { perPointBpm: 10, maxBpm: 180, maxPerHitBpm: 4, maxBpmPerPoint: 4 } },
-  shots: { warmupHits: 2, mix: { long: 0.65, mid: 0.2, short: 0.15 } },
+  // 최고 템포는 혼자·사람끼리 모두 180(maxBpmPerPoint 0: 점수가 나도 오르지 않음).
+  tempo: { startBpm: 90, perHitBpm: 2, perHitPerPointBpm: 0.8, perPointBpm: 20, maxBpm: 180, versus: { perPointBpm: 10, maxBpm: 180, maxPerHitBpm: 4, maxBpmPerPoint: 0 } },
+  // mix: 하이 클리어가 보내는 공 비율(네 값을 합으로 나눠 씀, 0이면 그 공은 안 나옴. drop = 네트 앞, 헤어핀으로 받음). hairpinRepeat: 헤어핀을 헤어핀으로 받을 확률(나머지는 언더 클리어로 들어 올림).
+  shots: { warmupHits: 2, mix: { long: 0.45, mid: 0.2, short: 0.15, drop: 0.2 }, hairpinRepeat: 0.6 },
   // chanceStreak: 찬스까지 연속 성공 수. pressureOnGood: 스매시·푸쉬를 언더 클리어 '좋아'로 받으면 짧게 떠서 다시 공격받음.
   rally: { chanceStreak: 6, pressureOnGood: true },
   match: { targetPoints: 5 },

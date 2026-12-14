@@ -33,7 +33,8 @@ export function createRooms({ now = () => Date.now(), random = Math.random, emit
   function create({ clientId, name, mode, code: fixed = null }) {
     leave(clientId);
     const code = fixed ? String(fixed).toUpperCase() : newCode();
-    const room = { code, mode: mode === 'doubles' ? 'doubles' : 'singles', phase: 'lobby', hostId: clientId, members: new Map(), game: null };
+    // 2대2는 없앴다: 방은 언제나 1대1(예전 화면이 2대2를 요청해도).
+    const room = { code, mode: 'singles', phase: 'lobby', hostId: clientId, members: new Map(), game: null };
     room.members.set(clientId, { slot: 'me', name: cleanName(name, 'me'), ready: false, connected: true });
     rooms.set(code, room);
     roomOfClient.set(clientId, code);
@@ -72,6 +73,7 @@ export function createRooms({ now = () => Date.now(), random = Math.random, emit
     if (!members.every((m) => m.ready)) return { error: '모두 준비가 끝나야 시작할 수 있어요' };
     const seed = Math.floor(random() * 2 ** 31) || 1;
     const humans = members.map((m) => m.slot);
+    for (const m of members) m.away = false;
     const startAt = now() + START_DELAY_MS;
     const match = createMatch({ mode: room.mode, seed, humans, config });
     match.start(0);
@@ -113,6 +115,13 @@ export function createRooms({ now = () => Date.now(), random = Math.random, emit
     autoResolve(room);
   }
 
+  // 경기 중 화면을 벗어나면(앱 전환·화면 끔) 휴대폰이 알려 온다. 그동안 그 사람의 공은 시간 초과를 기다리지 않고,
+  // 평소 휴대폰이 스스로 실패를 보내는 시각(HIT + 반 박)에 실패로 처리한다(상대 화면의 음악·공이 늦지 않게).
+  function away(clientId, isAway = true) {
+    const m = rooms.get(roomOfClient.get(clientId))?.members.get(clientId);
+    if (m) m.away = isAway;
+  }
+
   function leave(clientId) {
     const code = roomOfClient.get(clientId);
     const room = rooms.get(code);
@@ -142,7 +151,9 @@ export function createRooms({ now = () => Date.now(), random = Math.random, emit
       const p = match.pendingShot();
       if (p) {
         const beatMs = 60000 / tempoMap.bpmAt(p.receiveBeat);
-        const deadline = tempoMap.timeAt(p.receiveBeat) * 1000 + beatMs + 500;
+        const deadline = memberBySlot(room, p.receiver)?.away
+          ? tempoMap.timeAt(p.receiveBeat + config.judge.nearBeats) * 1000
+          : tempoMap.timeAt(p.receiveBeat) * 1000 + beatMs + 500;
         if (t > deadline) { apply(room, p, 'miss'); autoResolve(room); }
       }
       if (match.over && t > tempoMap.timeAt(match.endBeat + config.flow.resultDelayBeats) * 1000 + 2000) {
@@ -156,7 +167,7 @@ export function createRooms({ now = () => Date.now(), random = Math.random, emit
     }
   }
 
-  return { create, join, setReady, start, judgment, leave, tick, roomOf: (clientId) => roomOfClient.get(clientId) };
+  return { create, join, setReady, start, judgment, away, leave, tick, roomOf: (clientId) => roomOfClient.get(clientId) };
 }
 
 function cleanName(name, slot) {

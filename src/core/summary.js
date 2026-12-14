@@ -1,7 +1,7 @@
 // 결과 화면용 요약.
 import { MOTION_NAMES } from './motions.js';
 
-const ORDER = ['highClear', 'underClear', 'smash', 'push'];
+const ORDER = ['highClear', 'underClear', 'smash', 'push', 'hairpin'];
 
 function commentFor(rate) {
   if (rate >= 0.9) return '발과 라켓이 박자에 딱 붙었어요!';

@@ -1,20 +1,10 @@
-// 친구와 함께: 이름, 방 만들기(1대1/2대2), 방 코드로 참가.
+// 친구와 함께: 이름, 방 만들기(1대1), 방 코드로 참가. 초대 링크로 왔으면(invited) 참가하기만 보인다.
 import { el, button, screen } from './ui.js';
 
-export function showOnline(root, { name = '', code = '', error = '', onCreate, onJoin, onBack }) {
-  let mode = 'doubles';
+export function showOnline(root, { name = '', code = '', invited = false, error = '', onCreate, onJoin, onBack }) {
   const nameInput = el('input', { class: 'text-input', maxlength: '8', placeholder: '이름(8자까지)', value: name, 'aria-label': '이름' });
   const codeInput = el('input', { class: 'text-input code', maxlength: '4', placeholder: '방 코드', value: code, 'aria-label': '방 코드', autocapitalize: 'characters' });
   codeInput.addEventListener('input', () => { codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z]/g, ''); });
-  const modeToggle = el('div', { class: 'toggle', role: 'group' });
-  const renderMode = () => {
-    modeToggle.replaceChildren(...[['singles', '1대1'], ['doubles', '2대2']].map(([v, text]) => {
-      const b = button(text, () => { mode = v; renderMode(); });
-      b.setAttribute('aria-pressed', String(v === mode));
-      return b;
-    }));
-  };
-  renderMode();
   const msg = el('p', { class: 'hint small error' }, error);
   const busy = (fn) => async () => {
     msg.textContent = '연결하는 중…';
@@ -25,10 +15,9 @@ export function showOnline(root, { name = '', code = '', error = '', onCreate, o
     el('h2', {}, '친구와 함께'),
     nameInput,
     el('div', { class: 'row' },
-      el('div', { class: 'card col' },
-        el('span', { class: 'label' }, '새 방 만들기'),
-        modeToggle,
-        button('방 만들기', busy(() => onCreate(mode, nameInput.value)), 'primary'),
+      invited ? null : el('div', { class: 'card col' },
+        el('span', { class: 'label' }, '새 1대1 방 만들기'),
+        button('방 만들기', busy(() => onCreate('singles', nameInput.value)), 'primary'),
       ),
       el('div', { class: 'card col' },
         el('span', { class: 'label' }, '초대받은 방에 들어가기'),

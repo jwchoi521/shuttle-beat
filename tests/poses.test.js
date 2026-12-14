@@ -13,8 +13,9 @@ test('서 있는 자세는 발이 바닥에', () => {
     S('smash', 0), S('smash', 1), S('smash', 2), C('highClear'), C('underClear'), C('push')];
   for (const s of ground) assert.ok(Math.abs(foot(s)) <= 6); });
 test('키는 315 이상', () => { const s = solveSkeleton(READY); assert.ok(s.head.y + DIMS.headR >= 315); });
-test('바운스: 다리 벌리고 무릎 굽힘', () => { for (const m of [...M4, ...M2]) { const s = S(m, 0);
-  assert.ok(Math.abs(s.rAnkle.x - s.oAnkle.x) >= 60); assert.ok(s.hip.y < DIMS.thigh + DIMS.shin - 10); } });
+// 스플릿 스텝은 두 발을 양옆(코트 깊이 방향)으로 벌리므로, 옆에서 보는 화면에서는 두 발이 거의 겹쳐 보인다.
+test('바운스(스플릿 스텝): 두 발이 양옆이라 거의 겹쳐 보이고, 무릎 굽힘', () => { for (const m of [...M4, ...M2, 'hairpin']) { const s = S(m, 0);
+  assert.ok(Math.abs(s.rAnkle.x - s.oAnkle.x) <= 25, `${m} 발 간격 ${Math.abs(s.rAnkle.x - s.oAnkle.x)}`); assert.ok(s.hip.y < DIMS.thigh + DIMS.shin - 10); } });
 test('1박은 반대발, 2박은 라켓발', () => { for (const m of [...M4, ...M2]) assert.ok(Math.abs(S(m, 1).oAnkle.x - S(m, 0).oAnkle.x) >= 30);
   for (const m of M4) assert.ok(Math.abs(S(m, 2).rAnkle.x - S(m, 1).rAnkle.x) >= 30);
   for (const m of M2) assert.ok(Math.abs(C(m).rAnkle.x - S(m, 1).rAnkle.x) >= 30); });
@@ -76,5 +77,22 @@ test('푸쉬: 친 뒤에도 팔이 계속 아래로 내려가 잠깐 머문다',
   assert.ok(f.racketTip.y < c.shoulder.y);
   assert.ok(poseAt('push', sb + 0.3, { swingBeat: sb }).rUpper < contactPose('push').rUpper - 20);
   assert.ok(poseAt('push', sb + 0.7, { swingBeat: sb }).rUpper <= fp.rUpper + 5); });
+const ARM = ['torso', 'rUpper', 'rFore', 'racket'];
+test('헤어핀 1박: 반대발이 앞으로, 라켓 헤드는 앞으로 수평에서 살짝 아래', () => {
+  const s0 = S('hairpin', 0), s1 = S('hairpin', 1), p1 = poseAt('hairpin', 1);
+  assert.ok(s1.oAnkle.x > s0.oAnkle.x + 30 && s1.oAnkle.x > s1.rAnkle.x);
+  assert.ok(p1.racket < 0 && p1.racket >= -20);
+  assert.ok(s1.racketHead.x > s1.rHand.x + 60 && s1.rHand.x > s1.shoulder.x + 60);
+  assert.ok(Math.abs(foot(s1)) <= 6); });
+test('헤어핀 타점: 라켓발 런지, 팔·라켓 각도는 1박 그대로(헤드 움직임 없음)', () => {
+  const p1 = poseAt('hairpin', 1), cp = contactPose('hairpin'), fp = followPose('hairpin'), c = C('hairpin');
+  for (const k of ARM) { assert.equal(cp[k], p1[k], k); assert.equal(fp[k], p1[k], k); }
+  assert.ok(c.rAnkle.x > S('hairpin', 1).oAnkle.x + 30); assert.ok(Math.abs(foot(c)) <= 6); });
+test('헤어핀: 1박 뒤 탭 전까지 1박 자세 유지, 탭하면 휘두르지 않고 몸만 나간다', () => {
+  assert.deepEqual(poseAt('hairpin', 1.4), poseAt('hairpin', 1));
+  const p1 = poseAt('hairpin', 1);
+  for (const t of [0.05, 0.2, 0.4]) { const q = poseAt('hairpin', 1.5 + t, { swingBeat: 1.5 }); for (const k of ARM) assert.equal(q[k], p1[k], `${k}@${t}`); }
+  assert.deepEqual(poseAt('hairpin', 1.5 + 0.1, { swingBeat: 1.5 }), contactPose('hairpin')); });
+test('헤어핀도 바운스 박에 살짝 뛴다', () => { assert.ok(foot(solveSkeleton(poseAt('hairpin', 0.15))) >= 15); });
 test('보간 값은 양 끝 사이', () => { const a = poseAt('highClear', 1).rUpper, b = poseAt('highClear', 2).rUpper, m = poseAt('highClear', 1.5).rUpper;
   assert.ok(m >= Math.min(a, b) && m <= Math.max(a, b)); });

@@ -1,8 +1,8 @@
-// 튜토리얼: 네 동작을 차례로 한 번씩 성공할 때까지 연습한다. 컴퓨터가 지금 연습할 동작이 나오도록 공을 보낸다.
+// 튜토리얼: 다섯 동작을 차례로 한 번씩 성공할 때까지 연습한다. 컴퓨터가 지금 연습할 동작이 나오도록 공을 보낸다.
 import { CONFIG } from '../config.js';
 import { createMatch } from './match.js';
 
-export const TUTORIAL_ORDER = ['highClear', 'underClear', 'smash', 'push'];
+export const TUTORIAL_ORDER = ['highClear', 'underClear', 'smash', 'push', 'hairpin'];
 
 export const TUTORIAL_CONFIG = {
   ...CONFIG,
@@ -13,8 +13,8 @@ export const TUTORIAL_CONFIG = {
 };
 
 // 상대가 나에게 치는 하이 클리어 / 내가 상대에게 치는 하이 클리어의 공 종류
-const TO_ME = { highClear: 'long', underClear: 'long', smash: 'mid', push: 'short' };
-const TO_THEM = { highClear: 'long', underClear: 'mid', smash: 'long', push: 'long' };
+const TO_ME = { highClear: 'long', underClear: 'long', smash: 'mid', push: 'short', hairpin: 'drop' };
+const TO_THEM = { highClear: 'long', underClear: 'mid', smash: 'long', push: 'long', hairpin: 'long' };
 
 export function createTutorial({ seed = 1 } = {}) {
   let match = null;

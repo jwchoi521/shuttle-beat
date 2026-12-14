@@ -9,7 +9,7 @@ import { eventToAudioTime, heardBeat } from '../core/clock.js';
 import { summarize } from '../core/summary.js';
 import { serverToAudio } from '../net/clockSync.js';
 import { classifyTap, expiredShot } from './tapLogic.js';
-import { musicEvents } from '../audio/music.js';
+import { musicEvents, musicPhaseAt } from '../audio/music.js';
 import { sfxEvents } from '../audio/sfxEvents.js';
 import { createScheduler } from '../audio/scheduler.js';
 import { createRenderer } from '../render/renderer.js';
@@ -41,7 +41,8 @@ export function startSession({
     tempoMap,
     now,
     lookaheadSec: cfg.audio.lookaheadSec,
-    collect: (a, b) => [...musicEvents(a, b, bpmAt), ...sfxEvents(view, a, b, settings.handedness)],
+    // 음악은 헤어핀 뒤 밀린 랠리를 따라 반 박 밀린다. 화면 보기는 다음 공(계획)을 미리 붙여 두므로, 위상은 1.5박 이상 앞서 정해진다.
+    collect: (a, b) => [...musicEvents(a, b, bpmAt, (x) => musicPhaseAt(view.shots, x)), ...sfxEvents(view, a, b, settings.handedness)],
     play: (e, time) => {
       if (e.voice) return audio.voices[e.voice](time, { midi: e.midi, midis: e.midis, dur: (e.durBeats * 60) / bpmAt(e.beat), vel: e.vel });
       return audio.voices[e.sound](time, { gain: e.gain });
@@ -88,14 +89,43 @@ export function startSession({
     sync();
   }
 
+  // 온라인: 상대 공이 서버를 거쳐 아직 오지 않았을 때의 탭. 공이 오면 이 시각으로 판정한다(반 박까지만 기억).
+  let heldTap = null;
+  const HOLD_BEATS = 0.5;
+  // 칠 공이 아직 없다: 상대 공이 안 왔거나, 내 앞 판정이 서버에서 아직 안 돌아왔다.
+  const noShotYet = () => {
+    const p = view.pendingShot();
+    return !p || sent.has(p.id);
+  };
+
+  function judgeTapAt(tapAudioTime, beat) {
+    const r = classifyTap({ match: view, tempoMap, tapAudioTime, latency: latency(), calibMs: settings.calibrationMs, config: cfg });
+    if (!r || sent.has(r.shot.id)) return;
+    swingBeats.set(r.shot.id, beat);
+    judge(r.shot, r.verdict, beat);
+  }
+
   function tapAt(timeStamp) {
     if (paused || ended) return;
     const tapAudioTime = eventToAudioTime(timeStamp, performance.now(), now());
-    const r = classifyTap({ match: view, tempoMap, tapAudioTime, latency: latency(), calibMs: settings.calibrationMs, config: cfg });
-    if (!r || sent.has(r.shot.id)) return;
     const beat = tempoMap.beatAt(tapAudioTime - calibSec() - latency());
-    swingBeats.set(r.shot.id, beat);
-    judge(r.shot, r.verdict, beat);
+    if (net && noShotYet()) {
+      heldTap = { tapAudioTime, beat };
+      return;
+    }
+    judgeTapAt(tapAudioTime, beat);
+  }
+
+  function useHeldTap() {
+    if (!heldTap) return;
+    if (currentBeat() - heldTap.beat > HOLD_BEATS) {
+      heldTap = null;
+      return;
+    }
+    if (noShotYet()) return;
+    const { tapAudioTime, beat } = heldTap;
+    heldTap = null;
+    judgeTapAt(tapAudioTime, beat);
   }
 
   const onPointer = (e) => {
@@ -107,8 +137,10 @@ export function startSession({
     e.preventDefault();
     tapAt(e.timeStamp);
   };
+  // 온라인은 멈출 수 없으니, 화면을 벗어나고 돌아온 것을 서버에 알린다(그동안 내 공은 서버가 바로 실패 처리).
   const onVisibility = () => {
-    if (document.visibilityState === 'hidden') pause();
+    if (net) net.away?.(document.visibilityState === 'hidden');
+    else if (document.visibilityState === 'hidden') pause();
   };
   const onResize = () => renderer.resize();
   // 전화·알림 등으로 오디오가 밖에서 끊기면(iOS 'interrupted') 시계가 멈추므로 일시정지 화면을 띄운다.
@@ -122,6 +154,7 @@ export function startSession({
     if (p && p.id === shotId && p.receiver === slot) {
       match.resolvePlayer(result, slot);
       sync();
+      useHeldTap();
     }
   });
 
@@ -141,6 +174,7 @@ export function startSession({
     raf = requestAnimationFrame(frame);
     if (paused) return;
     sync();
+    useHeldTap();
     const lat = latency();
     const pending = view.pendingShot();
     if (autoplay && pending && !sent.has(pending.id) && now() - lat - calibSec() >= tempoMap.timeAt(pending.receiveBeat)) {
@@ -202,8 +236,9 @@ export function startSession({
       resuming = false;
     }
     if (!paused || stopped) return;
-    // 카운트 4박은 음악 박자 위에: 멈춘 박 다음 정수 박(anchor) 바로 앞 4박에 클릭을 둔다.
-    const anchor = Math.ceil(frozenBeat - 1e-9);
+    // 카운트 4박은 음악 박자 위에: 멈춘 박 다음 음악 박(anchor, 헤어핀 뒤면 반 박 밀림) 바로 앞 4박에 클릭을 둔다.
+    const phase = musicPhaseAt(view.shots, frozenBeat);
+    const anchor = Math.ceil(frozenBeat - phase - 1e-9) + phase;
     const beatSec = 60 / tempoMap.bpmAt(anchor);
     const t0 = now() + 0.1;
     scheduler.cancelAfter(pausedAt);

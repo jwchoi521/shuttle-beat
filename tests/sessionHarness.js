@@ -14,7 +14,8 @@ export async function harness({ calibrationMs = 0, extra = {} } = {}) {
     set: (t, k, v) => { t[k] = v; return true; },
   });
   globalThis.window = { devicePixelRatio: 1, innerWidth: 1600, innerHeight: 900, addEventListener: noop, removeEventListener: noop };
-  globalThis.document = { visibilityState: 'visible', addEventListener: noop, removeEventListener: noop };
+  const docListeners = {};
+  globalThis.document = { visibilityState: 'visible', addEventListener: (n, f) => { docListeners[n] = f; }, removeEventListener: noop };
   Object.defineProperty(globalThis, 'performance', { value: { now: () => perf }, configurable: true });
   globalThis.requestAnimationFrame = (f) => { rafs.push(f); return rafs.length; };
   globalThis.cancelAnimationFrame = noop;
@@ -61,6 +62,7 @@ export async function harness({ calibrationMs = 0, extra = {} } = {}) {
   };
   return {
     s, audio, ac, ctxListeners, played, listeners, pauses,
+    setVisibility: (v) => { document.visibilityState = v; docListeners.visibilitychange?.(); },
     now: () => audioT,
     perf: () => perf,
     addPerf: (ms) => { perf += ms; },

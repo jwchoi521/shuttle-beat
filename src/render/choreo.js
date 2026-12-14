@@ -24,8 +24,10 @@ function buildMoves(match) {
       }
     }
     const spot = spotForMotion(s.receiveMotion);
-    add(s.receiver, s.hitBeat, s.hitBeat + 2, spot);
-    if (doubles) add(MATE[s.receiver], s.hitBeat, s.hitBeat + 2, complementSpot(spot));
+    // 2박에 걸쳐 자리로 간다. 헤어핀(1.5박)은 hit 전에 도착하도록 1.5박에.
+    const end = s.hitBeat + Math.min(2, s.receiveBeat - s.hitBeat);
+    add(s.receiver, s.hitBeat, end, spot);
+    if (doubles) add(MATE[s.receiver], s.hitBeat, end, complementSpot(spot));
   }
   return moves;
 }

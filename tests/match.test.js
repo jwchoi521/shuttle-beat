@@ -3,7 +3,43 @@ import assert from 'node:assert/strict';
 import { createMatch, teamOf } from '../src/core/match.js';
 import { MOTION_BEATS } from '../src/core/motions.js';
 import { CONFIG } from '../src/config.js';
-import { play } from './helpers.js';
+import { play, hairpinConfig } from './helpers.js';
+
+const hp = (shots) => { const m = createMatch({ seed: 1, config: hairpinConfig(shots) }); m.start(0); m.resolvePlayer('perfect'); return m; };
+test('헤어핀 HIT는 상대 타격 1.5박 뒤, 헤어핀끼리 1.5박 간격', () => {
+  const m = hp(); const drop = m.shots[1], p = m.pendingShot();
+  assert.deepEqual([drop.flight, drop.receiveMotion, drop.hitBeat, drop.receiveBeat], ['drop', 'hairpin', 12, 13.5]);
+  assert.deepEqual([p.flight, p.receiveMotion, p.hitBeat, p.receiveBeat], ['net', 'hairpin', 13.5, 15]);
+  m.resolvePlayer('perfect'); assert.equal(m.pendingShot().receiveBeat, 18); });
+test('헤어핀을 언더 클리어로 들어 올리면 길이 그대로, 랠리는 반박 밀린 채 이어진다', () => {
+  const m = hp({ hairpinRepeat: 0 }); const p = m.pendingShot();
+  assert.deepEqual([p.flight, p.receiveMotion, p.receiveBeat], ['netLift', 'underClear', 15.5]);
+  m.resolvePlayer('perfect'); assert.equal(m.pendingShot().receiveBeat, 21); });
+test('혼자 할 때 헤어핀을 좋아로 치면 떠서 상대가 푸쉬', () => {
+  const m = hp(); const p = m.pendingShot(); m.resolvePlayer('good');
+  const weak = m.shots[m.shots.indexOf(p) + 1];
+  assert.deepEqual([weak.flight, weak.receiveMotion, weak.receiveBeat], ['short', 'push', 17]);
+  assert.equal(m.pendingShot().receiveMotion, 'underClear'); });
+test('사람끼리는 헤어핀을 좋아로 쳐도 공이 바뀌지 않는다', () => {
+  const m = createMatch({ seed: 1, config: hairpinConfig(), humans: ['me', 'opp1'] }); m.start(0);
+  m.resolvePlayer('perfect', 'me'); m.resolvePlayer('good', 'opp1'); assert.equal(m.pendingShot().flight, 'net'); });
+test('기본 설정: 하이 클리어가 가끔 네트 앞으로, 헤어핀은 net/netLift 둘 다 나온다', () => {
+  const flights = new Set(); let drops = 0;
+  for (let seed = 1; seed <= 20; seed++) { const m = createMatch({ seed }); m.start(0); play(m, (s) => (s.id % 11 === 0 ? 'miss' : 'perfect'));
+    for (const s of m.shots) { if (s.flight === 'drop') { drops++; assert.equal(s.motion, 'highClear'); } if (s.motion === 'hairpin') flights.add(s.flight); } }
+  assert.ok(drops > 0); assert.ok(flights.has('net') && flights.has('netLift')); });
+test('상대가 찬스일 때 하이 클리어는 네트 앞(drop)을 보내지 않는다', () => {
+  for (let seed = 1; seed <= 5; seed++) { const m = createMatch({ seed }); m.start(0); play(m, () => 'perfect');
+    for (const c of m.chanceEvents) { const next = m.shots.find(s => s.hitBeat >= c.beat && s.team === 'them' && s.motion === 'highClear');
+      assert.notEqual(next.flight, 'drop'); } } });
+const flightsWith = (mix) => { const out = []; for (let seed = 1; seed <= 20; seed++) {
+  const m = createMatch({ seed, config: { ...CONFIG, shots: { ...CONFIG.shots, mix } } }); m.start(0); play(m, (s) => (s.id % 11 === 0 ? 'miss' : 'perfect'));
+  out.push(...m.shots.filter((s) => s.motion === 'highClear').map((s) => s.flight)); } return out; };
+test('mix.drop을 0으로 하면 하이 클리어가 네트 앞(drop)을 보내지 않는다', () => {
+  const f = flightsWith({ long: 0.55, mid: 0.2, short: 0.15, drop: 0 }); assert.ok(f.length > 50); assert.ok(!f.includes('drop')); });
+test('mix는 합으로 나눈 비율: long 1, drop 1이면 둘 다 나온다', () => {
+  const f = flightsWith({ long: 1, mid: 0, short: 0, drop: 1 }); assert.ok(f.includes('drop')); assert.ok(f.filter((x) => x === 'long').length > f.filter((x) => x === 'drop').length * 0.5); });
+test('헤어핀 통계', () => { const m = hp(); m.resolvePlayer('perfect'); assert.deepEqual(m.statsBy.me.hairpin, { perfect: 1, good: 0, miss: 0 }); });
 
 test('5점 내기: 계속 실패하면 0:5, 박자가 정확히 맞는다', () => { const m = createMatch({ seed: 1 }); m.start(0); play(m, () => 'miss');
   assert.deepEqual(m.score, { us: 0, them: 5 }); assert.equal(m.winner, 'them'); assert.equal(m.endBeat, 60);
@@ -29,10 +65,10 @@ test('랠리 처음 두 타구는 길게', () => { const m = createMatch({ seed:
   for (let r = 1; r <= m.shots.at(-1).rally; r++) assert.ok(m.shots.filter(s => s.rally === r && s.motion !== 'serve').slice(0, 2).every(s => s.flight === 'long')); });
 test('비행 박 수와 팀 교대', () => { const m = createMatch({ seed: 5 }); m.start(0); play(m, s => (s.id % 4 === 0 ? 'miss' : 'perfect'));
   for (const s of m.shots) { assert.equal(s.receiveBeat - s.hitBeat, MOTION_BEATS[s.receiveMotion]); assert.notEqual(teamOf(s.receiver), s.team); } });
-test('템포: 타격 1박 뒤 +2, 혼자 하기 최대 240', () => { const m = createMatch({ seed: 3 }); m.start(0); play(m, () => 'perfect');
+test('템포: 타격 1박 뒤 +2, 혼자 하기 최대 180', () => { const m = createMatch({ seed: 3 }); m.start(0); play(m, () => 'perfect');
   assert.deepEqual(m.tempoEvents.slice(0, 2), [{ beat: 0, bpm: 90 }, { beat: 13, bpm: 92 }]);
   const cfg = { ...CONFIG, tempo: { ...CONFIG.tempo, perHitBpm: 10 } }; const f = createMatch({ seed: 3, config: cfg }); f.start(0); play(f, () => 'perfect');
-  assert.ok(f.tempoEvents.every(e => e.bpm <= 240)); assert.ok(f.tempoEvents.some(e => e.bpm === 240)); });
+  assert.ok(f.tempoEvents.every(e => e.bpm <= 180)); assert.ok(f.tempoEvents.some(e => e.bpm === 180)); });
 test('점수가 날수록 타격마다 빨라지는 폭이 커진다', () => {
   const m = createMatch({ seed: 6 }); m.start(0);
   play(m, (s) => (s.rally <= 2 ? 'miss' : 'perfect'));
@@ -121,11 +157,11 @@ test('언더 클리어를 좋아로 받으면 짧게 떠서 상대가 다시 스
   }
 });
 
-test('최고 템포에서도 판정 구간(반 박)이 좋아 범위보다 넓다(혼자 하기 240, 사람끼리 마지막 점수 상한)', async () => {
+test('최고 템포에서도 판정 구간(반 박)이 좋아 범위보다 넓다(혼자 하기 180, 사람끼리 마지막 점수 상한)', async () => {
   const { nearWindowMs, goodWindowMs } = await import('../src/core/judge.js');
   const lastPoint = CONFIG.match.targetPoints - 1; // 앞선 팀 점수 기준
   const v = CONFIG.tempo.versus;
-  assert.equal(CONFIG.tempo.maxBpm, 240);
+  assert.equal(CONFIG.tempo.maxBpm, 180);
   for (const top of [CONFIG.tempo.maxBpm, v.maxBpm + v.maxBpmPerPoint * lastPoint]) {
     assert.ok(nearWindowMs(top, CONFIG.judge) > goodWindowMs(top, CONFIG.judge) + 20, `top ${top}`);
   }

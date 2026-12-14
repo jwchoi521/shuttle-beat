@@ -2,6 +2,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sfxEvents } from '../src/audio/sfxEvents.js';
 import { createMatch } from '../src/core/match.js';
+import { createVoices } from '../src/audio/synth.js';
+import { FLIGHTS } from '../src/core/motions.js';
+import { hairpinConfig } from './helpers.js';
+
+test('모든 공 종류에 신호음이 있다', () => {
+  const fake = { sampleRate: 8, createBuffer: () => ({ getChannelData: () => new Float32Array(8) }) };
+  const v = createVoices(fake, { music: null, sfx: null });
+  for (const f of FLIGHTS) assert.equal(typeof v[`cue_${f}`], 'function', f); });
+test('헤어핀: 상대가 칠 때 net 신호음과 바운스, 1박 뒤 반대발, 1.5박엔 발소리 없음(탭 소리)', () => {
+  const m = createMatch({ seed: 1, config: hairpinConfig() }); m.start(0); m.resolvePlayer('perfect');
+  const ev = sfxEvents(m, 13.5, 15.01, 'right'); const at = b => ev.filter(e => e.beat === b).map(e => e.sound).sort();
+  assert.deepEqual(at(13.5), ['bounce', 'cue_net']); assert.deepEqual(at(14.5), ['stepLeft']); assert.deepEqual(at(15), []); });
 
 // seed 1: 8박 opp1 서브 → 내 하이 클리어(hit 12)
 const fresh = () => { const m = createMatch({ seed: 1 }); m.start(0); return m; };

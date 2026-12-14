@@ -78,7 +78,41 @@ function guideBar(ctx, g) {
   ctx.restore();
 }
 
-// 튜토리얼 진행표: 네 동작 중 끝낸 것은 초록, 지금 연습할 것은 노랑.
+// 튜토리얼 박자 자: 0·1·2박 눈금, 2박 흐린 동그라미(다른 동작 HIT), 1.5박 분홍 HIT와 "반 박 빨리!", 지금 박 표시.
+// 위치: "헤어핀!" 배너(230) 아래, 선수 머리 위.
+export const RULER = Object.freeze({ cx: 800, y: 365, w: 520 });
+function beatRuler(ctx, r) {
+  const { cx, y, w } = RULER;
+  const x = (b) => cx - w / 2 + (w / r.ghost) * b;
+  ctx.save();
+  box(ctx, cx - w / 2 - 70, y - 85, w + 140, 145, 24, 'rgba(255,255,255,0.92)', INK, 5);
+  ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x(0), y); ctx.lineTo(x(r.ghost), y); ctx.stroke();
+  for (const b of [0, 1, r.ghost]) {
+    ctx.beginPath(); ctx.moveTo(x(b), y - 14); ctx.lineTo(x(b), y + 14); ctx.stroke();
+    label(ctx, String(b), x(b), y + 36, 28, INK, { stroke: null });
+  }
+  label(ctx, String(r.hit), x(r.hit), y + 36, 28, '#FF4D8D', { stroke: null });
+  // 다른 동작이었다면 칠 자리(2박): 흐린 점선 동그라미
+  ctx.save(); ctx.setLineDash([8, 8]); ctx.strokeStyle = '#A9A9BC'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.arc(x(r.ghost), y, 24, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+  // 헤어핀 HIT(1.5박)
+  ctx.beginPath(); ctx.arc(x(r.hit), y, 26, 0, Math.PI * 2);
+  ctx.fillStyle = '#FF4D8D'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.stroke();
+  // 2박 → 1.5박 화살표와 문구
+  const ay = y - 48;
+  ctx.strokeStyle = '#FF4D8D'; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(x(r.ghost), ay); ctx.lineTo(x(r.hit) + 6, ay); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x(r.hit) + 22, ay - 12); ctx.lineTo(x(r.hit) + 4, ay); ctx.lineTo(x(r.hit) + 22, ay + 12); ctx.stroke();
+  label(ctx, '반 박 빨리!', (x(0) + x(1)) / 2 + 40, ay, 38, '#FF4D8D', { width: 8 });
+  // 지금 박
+  const now = Math.max(0, Math.min(r.ghost + 0.25, r.at));
+  ctx.beginPath(); ctx.arc(x(now), y, 13, 0, Math.PI * 2);
+  ctx.fillStyle = '#FFD23F'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
+  ctx.restore();
+}
+
+// 튜토리얼 진행표: 다섯 동작 중 끝낸 것은 초록, 지금 연습할 것은 노랑.
 // 동작 버튼(완료 ✓, 지금 연습 중 노랑)은 화면 위 DOM 버튼(main.js)이 맡고, 캔버스에는 처음 몇 초만 안내 문구를 그린다.
 function tutorialBoard(ctx, hint) {
   if (hint) label(ctx, hint, STAGE.w / 2, 160, 30, INK);
@@ -89,6 +123,7 @@ export function drawHud(ctx, view, { mode, judgeAt = null, tutorial = null }) {
   if (tutorial) tutorialBoard(ctx, view.tutorialHint);
   else scoreboard(ctx, view, mode);
   if (view.banner) banner(ctx, view.banner);
+  if (view.ruler) beatRuler(ctx, view.ruler);
   if (view.guide) guideBar(ctx, view.guide);
   if (view.judgment && judgeAt) {
     const j = view.judgment;

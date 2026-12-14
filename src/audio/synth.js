@@ -45,6 +45,7 @@ export function createVoices(ctx, { music, sfx }) {
     freqs.map((f, i) => tone(dest, time + i * gap, { type, freq: f, dur, gain }));
 
   const g = (o, base) => base * (o?.gain ?? 1);
+  const cueNet = (t, o) => [tone(sfx, t, { type: 'triangle', freq: 1500, dur: 0.025, gain: g(o, 0.45) }), tone(sfx, t + 0.015, { freq: 1100, freqEnd: 900, dur: 0.05, gain: g(o, 0.14) })];
 
   return {
     // 음악
@@ -61,6 +62,11 @@ export function createVoices(ctx, { music, sfx }) {
     cue_short: (t, o) => [tone(sfx, t, { type: 'triangle', freq: 1250, dur: 0.035, gain: g(o, 0.45) }), tone(sfx, t + 0.02, { freq: 520, freqEnd: 640, dur: 0.1, gain: g(o, 0.16) })],
     cue_smashDown: (t, o) => [noise(sfx, t, { dur: 0.12, gain: g(o, 0.9), freq: 2600, q: 0.8 }), tone(sfx, t, { type: 'sawtooth', freq: 1200, freqEnd: 260, dur: 0.22, gain: g(o, 0.14) })],
     cue_pushDown: (t, o) => [noise(sfx, t, { dur: 0.035, gain: g(o, 0.7), filter: 'highpass', freq: 3200 }), tone(sfx, t, { type: 'triangle', freq: 900, dur: 0.03, gain: g(o, 0.3) })],
+    // 헤어핀으로 받을 공(네트 앞·네트에 붙음): 아주 짧고 가벼운 높은 "톡".
+    cue_drop: (t, o) => cueNet(t, o),
+    cue_net: (t, o) => cueNet(t, o),
+    // 들어 올릴 공(언더 클리어로 받음): 같은 "톡" 뒤에 짧게 올라가는 미끄럼음.
+    cue_netLift: (t, o) => [...cueNet(t, o), tone(sfx, t + 0.05, { freq: 600, freqEnd: 1000, dur: 0.09, gain: g(o, 0.16) })],
 
     // 타격과 판정
     hit: (t, o) => [noise(sfx, t, { dur: 0.06, gain: g(o, 0.8), freq: 3000, q: 1.2 }), tone(sfx, t, { freq: 1400, freqEnd: 700, dur: 0.06, gain: g(o, 0.3) })],

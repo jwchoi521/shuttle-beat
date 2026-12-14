@@ -35,6 +35,7 @@ export function showTitle(root, { onStart, onOnline }) {
         el('p', { class: 'hint small' }, '소리를 켜고(이어폰 권장) 해 주세요'),
       ),
     ),
+    el('p', { class: 'credit' }, '배드민턴 초급 공유 콘텐츠 제작 과제 · 만든 이: 2021-11913 최재원'),
   );
   return () => s.remove();
 }

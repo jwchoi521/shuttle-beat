@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { harness, LAT } from './sessionHarness.js';
+import { hairpinConfig } from './helpers.js';
 
 const MUSIC = new Set(['kick', 'snare', 'hat', 'bass', 'chord', 'lead']);
 const near = (a, b) => Math.abs(a - b) < 1e-6;
@@ -48,6 +49,17 @@ test('카운트 중에 다시 멈추면 남은 클릭을 멈추고, 두 번째 �
   assert.equal(early.length, 0, `music during count-in: ${early.length}`);
 });
 
+test('이어 하기: 헤어핀 뒤 밀린 랠리에서는 카운트도 반 박 밀려 엇박 HIT가 카운트 박 위에 오고, 제때 탭하면 완벽', async () => {
+  const h = await harness({ extra: { config: hairpinConfig({ hairpinRepeat: 0 }) } });
+  h.s.match.resolvePlayer('perfect');
+  const p = await pauseBeforeHit(h, 0.63); assert.equal(p.receiveBeat, 15.5);
+  h.played.length = 0; await h.s.resume();
+  const c = h.clicks(); const bs = 60 / h.s.tempoMap.bpmAt(p.receiveBeat);
+  const n = (h.s.tempoMap.timeAt(p.receiveBeat) - c[0]) / bs; assert.ok(near(n, Math.round(n)), `n=${n}`);
+  h.runTo(h.s.tempoMap.timeAt(p.receiveBeat) + LAT);
+  h.listeners.pointerdown({ timeStamp: h.perf(), cancelable: false });
+  assert.equal(p.result, 'perfect'); });
+
 test('계속하기를 두 번 눌러도 카운트는 한 번', async () => {
   const h = await harness();
   await pauseBeforeHit(h, 0.63);
@@ -73,4 +85,13 @@ test('밖에서 오디오가 끊기면(전화·알림) 일시정지 화면으로
   h.ctxListeners.statechange?.();
   assert.equal(h.s.paused, true);
   assert.deepEqual(h.pauses, [true]);
+});
+
+test('헤어핀 뒤 반 박에 오는 HIT에도 킥이나 스네어가 울린다', async () => {
+  const h = await harness({ extra: { config: hairpinConfig({ hairpinRepeat: 0 }) } });
+  h.s.match.resolvePlayer('perfect');
+  const p = h.s.match.pendingShot(); assert.equal(p.receiveBeat, 15.5);
+  h.runTo(h.s.tempoMap.timeAt(p.receiveBeat) - 0.05);
+  const t = h.s.tempoMap.timeAt(p.receiveBeat); // 템포 변화가 반영된 뒤의 시각
+  assert.ok(h.played.some((e) => (e.name === 'kick' || e.name === 'snare') && near(e.time, t)));
 });

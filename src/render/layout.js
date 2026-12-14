@@ -10,7 +10,7 @@ export const SPOT_X = Object.freeze({
 export function spotForMotion(motion) {
   if (motion === 'highClear' || motion === 'smash') return 'rear';
   if (motion === 'underClear') return 'mid';
-  if (motion === 'push') return 'front';
+  if (motion === 'push' || motion === 'hairpin') return 'front';
   return 'mid';
 }
 

@@ -146,7 +146,7 @@ function tempoByRally(m) {
 }
 
 test('사람끼리: 타격마다 빨라지는 폭은 앞선 팀 점수마다 커지다가 최대 4BPM에서 멈추고, 최고 템포 상한도 앞선 팀 점수마다 오른다', () => {
-  const t = { ...CONFIG.tempo, maxBpm: 300, versus: { ...CONFIG.tempo.versus, maxBpm: 110 } };
+  const t = { ...CONFIG.tempo, maxBpm: 300, versus: { ...CONFIG.tempo.versus, maxBpm: 110, maxBpmPerPoint: 4 } };
   const config = { ...CONFIG, tempo: t };
   let raised = false;
   let capped = false;
@@ -165,6 +165,14 @@ test('사람끼리: 타격마다 빨라지는 폭은 앞선 팀 점수마다 커
   assert.ok(raised);
   assert.ok(capped); // 앞선 팀 3점부터는 2 + 0.8 × 3 = 4.4지만 4로 제한되는 랠리까지 확인
   assert.equal(t.versus.maxPerHitBpm, 4);
+});
+
+test('사람끼리도 최고 템포는 180(점수가 나도 오르지 않음)', () => {
+  for (let seed = 1; seed <= 4; seed++) {
+    const m = createMatch({ seed, humans: ['me', 'opp1'] }); m.start(0);
+    playAll(m, (s) => (s.power ? 'good' : s.id % 37 === 0 ? 'miss' : 'perfect'));
+    assert.ok(m.tempoEvents.every((e) => e.bpm <= 180), `seed ${seed}: ${Math.max(...m.tempoEvents.map((e) => e.bpm))}`);
+  }
 });
 
 test('컴퓨터 상대: 앞선 팀 점수가 날수록 타격마다 빨라지는 폭이 커지고, 상한은 혼자 하기 최고 템포(사람끼리 상한과 따로)', () => {

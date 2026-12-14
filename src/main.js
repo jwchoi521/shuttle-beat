@@ -53,7 +53,7 @@ function setSettings(s) {
 }
 
 // 경기 화면 틀: 캔버스 + 왼쪽 위 버튼들. sessionOptions는 startSession에 그대로 넘긴다.
-const CHIP_NAMES = [['highClear', '하이 클리어'], ['underClear', '언더 클리어'], ['smash', '스매시'], ['push', '푸쉬']];
+const CHIP_NAMES = [['highClear', '하이 클리어'], ['underClear', '언더 클리어'], ['smash', '스매시'], ['push', '푸쉬'], ['hairpin', '헤어핀']];
 
 // 튜토리얼 동작 버튼: 누르면 그 동작을 바로 연습한다. 끝낸 동작은 ✓, 지금 연습 중인 동작은 노랑.
 function tutorialChips(tutorial) {
@@ -135,7 +135,7 @@ function playSolo() {
   }));
 }
 
-// 튜토리얼: 네 동작을 한 번씩 성공하면 끝. 건너뛰기 가능.
+// 튜토리얼: 다섯 동작을 한 번씩 성공하면 끝. 건너뛰기 가능.
 function playTutorial(onDone, { allowPause = true } = {}) {
   const tutorial = createTutorial({ seed: Date.now() >>> 0 });
   go(gameScreen({
@@ -176,9 +176,12 @@ async function ensureNet() {
 const inviteUrl = () => `${location.origin}${location.pathname}?room=${state.room?.code ?? ''}`;
 
 function showOnlineEntry(error = '') {
+  // 초대 링크(?room=코드)로 왔으면 참가하기만 보인다. 지금 주소를 읽어서, 방을 나가거나 돌아가면(주소에서 코드가 지워짐) 다시 방 만들기가 보인다.
+  const invite = new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
   go(showOnline, {
     name: loadName(),
-    code: params.get('room')?.toUpperCase() ?? '',
+    code: invite,
+    invited: Boolean(invite),
     error,
     onCreate: async (mode, name) => {
       await ensureAudio();
@@ -194,7 +197,10 @@ function showOnlineEntry(error = '') {
       const r = await net.join(code, name);
       return enterRoom(r);
     },
-    onBack: () => go(showTitle, titleProps),
+    onBack: () => {
+      history.replaceState(null, '', location.pathname);
+      go(showTitle, titleProps);
+    },
   });
 }
 
@@ -244,6 +250,7 @@ async function startOnlineMatch(m) {
         offsetMs: () => net.offsetMs,
         ping: () => net.ping(),
         send: (shotId, result) => net.sendJudgment(shotId, result),
+        away: (isAway) => net.away(isAway),
         subscribe: (fn) => net.on('judgment', fn),
       },
       onEnd: (summary) => go(showResult, {

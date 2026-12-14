@@ -2,7 +2,8 @@
 import { STAGE } from './layout.js';
 
 // 궤적 높이(화면 px). 네트 테스트(tests/shuttle.test.js)가 통과하도록 정한 값.
-export const ARC = Object.freeze({ long: 250, mid: 200, short: 180, smashDown: 30, pushDown: 0 });
+// net(헤어핀끼리)은 네트를 아주 살짝 넘고, netLift는 받는 사람이 중간 자리라 조금 더 높다.
+export const ARC = Object.freeze({ long: 250, mid: 200, short: 180, smashDown: 30, pushDown: 0, drop: 240, net: 65, netLift: 160 });
 
 const STRAIGHT = new Set(['smashDown', 'pushDown']);
 

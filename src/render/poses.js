@@ -13,8 +13,8 @@ function P({ hipX = 0, hipY, torso = 85, rUpper, rFore, racket, oUpper, oFore, r
 
 export const READY = P({ hipY: 138, torso: 85, rUpper: -60, rFore: -10, racket: 60, oUpper: -70, oFore: -20, rFoot: [28, 0], oFoot: [-28, 0] });
 
-// 바운스(스플릿 스텝): 다리를 벌리고 무릎을 굽힌 채 착지.
-const BOUNCE = P({ hipY: 128, torso: 80, rUpper: -40, rFore: 10, racket: 70, oUpper: -60, oFore: 0, rFoot: [42, 0], oFoot: [-40, 0] });
+// 바운스(스플릿 스텝): 두 발을 양옆으로 벌리고 무릎을 굽힌 채 착지. 옆에서 보는 화면이라 두 발이 거의 겹쳐 보인다(조금 엇갈려 둘 다 보이게).
+const BOUNCE = P({ hipY: 128, torso: 80, rUpper: -40, rFore: 10, racket: 70, oUpper: -60, oFore: 0, rFoot: [12, 0], oFoot: [-8, 0] });
 
 // 하이 클리어: 1박 반대발(왼발)이 뒤로, 2박 라켓발(오른발)이 그보다 더 뒤로 + 라켓 머리 위 대각선 앞,
 // 3박 팔꿈치 앞·라켓 헤드 엉덩이까지.
@@ -46,7 +46,14 @@ const PU_HIT = P({ hipX: 70, hipY: 112, torso: 80, rUpper: 50, rFore: 50, racket
 // 친 뒤에도 팔이 비스듬히 아래까지 계속 내려가고 라켓도 아래를 향한다(내려친 느낌).
 const PU_FOLLOW = P({ hipX: 72, hipY: 112, torso: 70, rUpper: -25, rFore: -35, racket: -60, oUpper: -80, oFore: -100, ...FWD_HIT });
 
-// 서브(자동, 언더핸드 하이 서브). 4가지 학습 동작에는 들어가지 않는다.
+// 헤어핀: 1박 왼발 교차 + 라켓 팔을 앞으로 뻗어 라켓 헤드를 앞쪽 수평에서 살짝 아래로.
+// hit(1.5박): 오른발 런지로 몸만 앞으로 나가고, 팔·라켓 각도는 그대로(휘두르지 않음). 친 뒤에도 그대로 머문다.
+// 다리가 닿고 타점이 네트 바로 앞(15~60px)에 오도록 헤어핀 전용 발 위치를 쓴다.
+const HP1 = P({ hipX: 30, hipY: 120, torso: 75, rUpper: 10, rFore: 0, racket: -10, oUpper: -120, oFore: -140, ...FWD1 });
+const HP_HIT = P({ hipX: 45, hipY: 100, torso: 75, rUpper: 10, rFore: 0, racket: -10, oUpper: -150, oFore: -160, rFoot: [150, 0], oFoot: [80, 0] });
+const HP_FOLLOW = HP_HIT;
+
+// 서브(자동, 언더핸드 하이 서브). 5가지 학습 동작에는 들어가지 않는다.
 const SERVE_PREP = P({ hipY: 136, torso: 85, rUpper: -120, rFore: -100, racket: -150, oUpper: -10, oFore: 20, rFoot: [-20, 0], oFoot: [35, 0] });
 const SERVE_HIT = P({ hipY: 136, torso: 80, rUpper: -50, rFore: -10, racket: 20, oUpper: -60, oFore: -40, rFoot: [-10, 0], oFoot: [40, 0] });
 const SERVE_FOLLOW = P({ hipY: 136, torso: 85, rUpper: 30, rFore: 70, racket: 100, oUpper: -60, oFore: -40, rFoot: [0, 0], oFoot: [40, 0] });
@@ -56,9 +63,10 @@ const AUTO = {
   smash: [BOUNCE, HC1, HC2, SM3],
   underClear: [BOUNCE, UC1],
   push: [BOUNCE, PU1],
+  hairpin: [BOUNCE, HP1],
 };
-const CONTACT = { highClear: HC_HIT, smash: SM_HIT, underClear: UC_HIT, push: PU_HIT, serve: SERVE_HIT };
-const FOLLOW = { highClear: HC_FOLLOW, smash: SM_FOLLOW, underClear: UC_FOLLOW, push: PU_FOLLOW, serve: SERVE_FOLLOW };
+const CONTACT = { highClear: HC_HIT, smash: SM_HIT, underClear: UC_HIT, push: PU_HIT, hairpin: HP_HIT, serve: SERVE_HIT };
+const FOLLOW = { highClear: HC_FOLLOW, smash: SM_FOLLOW, underClear: UC_FOLLOW, push: PU_FOLLOW, hairpin: HP_FOLLOW, serve: SERVE_FOLLOW };
 
 export function keyframesFor(motion) {
   return AUTO[motion].map((p, beat) => ({ beat, pose: p }));
@@ -86,7 +94,7 @@ function mix(a, b, t) {
 // 스윙: 탭한 순간의 자세(pre)에서 SWING_BEATS 동안 타점 자세로 휘두르고, 이어서 팔로스루 → 기본 자세.
 // 푸쉬는 내려친 팔로스루 자세에서 잠깐 머물러 아래로 내려친 느낌을 남긴다.
 const SWING_BEATS = 0.1;
-const FOLLOW_TIMING = { default: { to: 0.5, hold: 0.5 }, push: { to: 0.45, hold: 0.75 } };
+const FOLLOW_TIMING = { default: { to: 0.5, hold: 0.5 }, push: { to: 0.45, hold: 0.75 }, hairpin: { to: 0.3, hold: 0.7 } };
 function afterSwing(motion, t, pre = null) {
   const contact = contactPose(motion);
   if (pre && t < SWING_BEATS - 1e-9) return mix(pre, contact, t / SWING_BEATS);
@@ -134,8 +142,8 @@ function basePoseAt(motion, motionBeat, { swingBeat = null } = {}) {
     return afterSwing(motion, motionBeat - swingBeat, pre);
   }
   const frames = keyframesFor(motion);
-  const last = MOTION_BEATS[motion] - 1;
-  if (motionBeat >= last) return frames[last].pose;
+  const last = frames.length - 1;
+  if (motionBeat >= frames[last].beat) return frames[last].pose;
   const i = Math.floor(motionBeat);
   return mix(frames[i].pose, frames[i + 1].pose, motionBeat - i);
 }

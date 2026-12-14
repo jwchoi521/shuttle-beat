@@ -34,6 +34,8 @@ h2.win { color: var(--pink); }
 h2.lose { color: var(--blue); }
 .hint { margin: 0; font-size: 22px; }
 .hint.small { font-size: 18px; opacity: 0.8; }
+/* 타이틀 화면 아래 만든 이 */
+.credit { position: absolute; bottom: 10px; left: 0; right: 0; margin: 0; text-align: center; font-size: 16px; opacity: 0.6; pointer-events: none; }
 .label { font-size: 22px; }
 .legend { font-size: 17px; display: inline-flex; align-items: center; gap: 4px; }
 .dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ink); }
@@ -53,6 +55,8 @@ h2.lose { color: var(--blue); }
 .toggle { display: flex; gap: 10px; }
 .toggle .btn { min-width: 104px; }
 .toggle .btn[aria-pressed='true'] { background: var(--yellow); }
+/* 고를 것 없이 정해진 값(경기 1대1) */
+.value { font-size: 24px; padding: 8px 20px; background: var(--yellow); border: 4px solid var(--ink); border-radius: 18px; }
 
 .card { background: #fff; border: 4px solid var(--ink); border-radius: 22px; padding: 14px 22px; box-shadow: 0 5px 0 var(--ink); }
 .score { margin: 0; font-size: 34px; }
